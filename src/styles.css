@@ -391,6 +391,17 @@ kbd {
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  white-space: pre-line;
+}
+.clue-image {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 45vh;
+  margin: 0.5em auto 0;
+  border-radius: var(--radius);
+  object-fit: contain;
 }
 .clue-buzzed {
   color: var(--wax);
@@ -416,6 +427,8 @@ kbd {
   color: var(--cheese-light);
   font-size: 1.8em;
   font-weight: 800;
+  text-align: center;
+  white-space: pre-line;
 }
 .judging {
   display: flex;
@@ -669,6 +682,43 @@ button.score-card:hover:not(:disabled) {
 }
 .library-empty {
   padding: 1em 0;
+}
+.jl-import {
+  margin: 1em 0;
+  padding: 1em;
+  border: 2px dashed var(--rind-light);
+  border-radius: var(--radius);
+}
+.jl-import h3 {
+  margin: 0 0 0.5em;
+}
+.jl-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+  margin: 0;
+  padding-left: 1.4em;
+}
+.jl-link,
+.jl-source {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.3em;
+}
+.jl-source {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  resize: vertical;
+}
+.btn-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .board-list {
   display: flex;

@@ -200,7 +200,10 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
           )}
         </div>
       ) : (
-        <p className="clue-text">{clue.clue}</p>
+        <>
+          {clue.imageUrl && <img className="clue-image" src={clue.imageUrl} alt="" referrerPolicy="no-referrer" />}
+          {clue.clue && <p className="clue-text">{clue.clue}</p>}
+        </>
       )}
       {questionHidden && view === 'host' && <p className="host-note">📺 The question is hidden on the TV while they answer.</p>}
 

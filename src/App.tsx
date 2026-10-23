@@ -6,6 +6,7 @@ import { SAMPLE_BOARD } from './game/sampleBoard';
 import type { Board, GameSettings, PlayerInput } from './game/types';
 import { createBlankBoard, duplicateBoard, summarizeWarnings, validateBoard } from './boards/boardOps';
 import { exportBoard, exportFileName, importBoard } from './boards/boardJson';
+import { parseJeopardyLabs } from './boards/jeopardyLabs';
 import { loadLibrary, newBoardId, saveLibrary, upsertBoard } from './boards/library';
 import { downloadText } from './download';
 import { LibraryScreen } from './components/LibraryScreen';
@@ -104,6 +105,11 @@ export function App() {
             if (!result.ok) return result.error;
             updateBoards([...boards, result.board]);
             return null;
+          }}
+          onImportJeopardyLabs={(html) => {
+            const result = parseJeopardyLabs(html, newBoardId());
+            if (result.ok) updateBoards([...boards, result.board]);
+            return result;
           }}
           onGuide={() => setScreen({ kind: 'guide' })}
           onRestoreSample={() => updateBoards([...boards, { ...structuredClone(SAMPLE_BOARD), id: newBoardId() }])}

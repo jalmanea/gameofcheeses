@@ -3,6 +3,8 @@ import { rowCount, summarizeWarnings, validateBoard } from '../boards/boardOps';
 import type { GameSession } from '../game/history';
 import type { Board } from '../game/types';
 import { CheeseWedge } from '../art/CheeseArt';
+import type { JeopardyLabsResult } from '../boards/jeopardyLabs';
+import { JeopardyLabsImport } from './JeopardyLabsImport';
 
 interface Props {
   boards: Board[];
@@ -19,6 +21,8 @@ interface Props {
   onExport: (board: Board) => void;
   /** Returns an error message, or null on success. */
   onImport: (json: string) => string | null;
+  /** Reads a JeopardyLabs game page and adds its board. */
+  onImportJeopardyLabs: (html: string) => JeopardyLabsResult;
   onRestoreSample: () => void;
   onGuide: () => void;
 }
@@ -27,6 +31,7 @@ export function LibraryScreen(props: Props) {
   const { boards, session } = props;
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+  const [importingJl, setImportingJl] = useState(false);
 
   const importFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -67,9 +72,29 @@ export function LibraryScreen(props: Props) {
             <button className="btn" onClick={() => fileInput.current?.click()}>
               Import…
             </button>
+            <button
+              className="btn"
+              onClick={() => {
+                setImportingJl(true);
+                setMessage(null);
+              }}
+            >
+              From JeopardyLabs…
+            </button>
             <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importFile} />
           </div>
         </div>
+
+        {importingJl && (
+          <JeopardyLabsImport
+            onImport={props.onImportJeopardyLabs}
+            onDone={(text) => {
+              setImportingJl(false);
+              setMessage({ kind: 'ok', text });
+            }}
+            onCancel={() => setImportingJl(false)}
+          />
+        )}
 
         {message && <p className={message.kind === 'error' ? 'error' : 'ok'}>{message.text}</p>}
 

@@ -33,6 +33,12 @@ leaving with unsaved changes. **Test play** saves the board and starts a game wi
 Boards are stored in this browser's localStorage, so export the ones you want to keep or share.
 Imported files are checked before they're added and always come in as a new board.
 
+**From JeopardyLabs…** imports a game from [JeopardyLabs](https://jeopardylabs.com). JeopardyLabs
+doesn't let other sites load its pages, so paste the game's link, open it, view its page source
+(`Ctrl+U`, or `⌥⌘U` on a Mac), copy all of it and paste it in, or save the page and pick the file.
+Categories, values, clues, answers and the first picture of each clue come across (pictures load
+from the web during play); boards bigger than 8 × 6 are trimmed.
+
 ## Cheeses
 
 Some tiles hide a cheese with a special rule. When one is picked, a Cheese Reveal card shows

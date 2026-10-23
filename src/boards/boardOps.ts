@@ -238,7 +238,7 @@ export function validateBoard(board: Board): BoardWarning[] {
   board.categories.forEach((c, ci) => {
     if (!c.name.trim()) warnings.push({ kind: 'emptyCategory', categoryIndex: ci });
     c.clues.forEach((clue, ri) => {
-      if (!clue.clue.trim()) warnings.push({ kind: 'emptyClue', categoryIndex: ci, clueIndex: ri });
+      if (!clue.clue.trim() && !clue.imageUrl) warnings.push({ kind: 'emptyClue', categoryIndex: ci, clueIndex: ri });
       if (!clue.answer.trim()) warnings.push({ kind: 'emptyAnswer', categoryIndex: ci, clueIndex: ri });
       if (!Number.isFinite(clue.value) || clue.value <= 0) {
         warnings.push({ kind: 'badValue', categoryIndex: ci, clueIndex: ri });
