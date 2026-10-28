@@ -1582,3 +1582,25 @@ button.tile:hover:not(:disabled) {
     display: none;
   }
 }
+
+/* Editor: question pictures */
+.editor-picture,
+.editor-picture-add {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.2em;
+}
+.editor-picture img {
+  max-width: calc(100% - 2.5em);
+  max-height: 5em;
+  border-radius: calc(var(--radius) / 2);
+  background: var(--rind);
+}
+.editor-picture-add label:focus-within {
+  outline: 2px solid var(--rind);
+  outline-offset: 2px;
+}
+.editor-cell-drop {
+  outline: 3px dashed var(--rind);
+  outline-offset: 2px;
+}

@@ -1,4 +1,5 @@
-// The saved board library (localStorage for now; IndexedDB once image clues arrive).
+// The saved board library, in localStorage. Pictures picked from files are stored in the boards,
+// so a picture-heavy library can fill the browser's storage; saveLibrary reports that.
 import type { Board } from '../game/types';
 import type { KeyValueStore } from '../game/persistence';
 import { migrateBoard } from './boardOps';

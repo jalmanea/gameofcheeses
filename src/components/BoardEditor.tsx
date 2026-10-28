@@ -27,6 +27,7 @@ import {
 import { canBeRandom, CHEESE_ORDER, CHEESES } from '../game/cheeses';
 import type { Board, CheeseId } from '../game/types';
 import { PlatterEditor } from './PlatterEditor';
+import { imageFromTransfer, PictureField, pictureFromFile } from './PictureField';
 import { CheeseArt } from '../art/CheeseArt';
 
 interface Props {
@@ -34,6 +35,8 @@ interface Props {
   initial: Board;
   /** True if `initial` hasn't been saved to the library yet. */
   isNew: boolean;
+  /** True if the last save to browser storage failed (usually because it's full). */
+  storageError: boolean;
   onSave: (board: Board) => void;
   onClose: () => void;
   /** Saves, then starts a game with this board. */
@@ -42,10 +45,11 @@ interface Props {
 
 const isEmpty = (s: string) => !s.trim();
 
-export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Props) {
+export function BoardEditor({ initial, isNew, storageError, onSave, onClose, onTestPlay }: Props) {
   const [board, setBoard] = useState(initial);
   const [saved, setSaved] = useState(isNew ? null : initial);
   const [showCheeses, setShowCheeses] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const cs = board.cheeseSettings;
   const dirty = saved === null || JSON.stringify(board) !== JSON.stringify(saved);
   const rows = rowCount(board);
@@ -74,14 +78,14 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
 
   const removeColumn = (ci: number) => {
     const c = board.categories[ci];
-    const hasContent = !!c.name.trim() || c.clues.some((x) => x.clue.trim() || x.answer.trim());
+    const hasContent = !!c.name.trim() || c.clues.some((x) => x.clue.trim() || x.answer.trim() || x.imageUrl);
     if (hasContent && !window.confirm(`Remove the category "${c.name.trim() || `#${ci + 1}`}" and its questions?`)) return;
     setBoard(removeCategory(board, ci));
   };
 
   const shrinkRows = () => {
     const last = board.categories.map((c) => c.clues[rows - 1]);
-    if (last.some((x) => x.clue.trim() || x.answer.trim()) && !window.confirm('Remove the bottom row and its questions?')) return;
+    if (last.some((x) => x.clue.trim() || x.answer.trim() || x.imageUrl) && !window.confirm('Remove the bottom row and its questions?')) return;
     setBoard(setRowCount(board, rows - 1));
   };
 
@@ -99,7 +103,13 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
           aria-label="Board title"
           onChange={(e) => setBoard({ ...board, title: e.target.value })}
         />
-        <span className="hint editor-status">{dirty ? 'Unsaved changes' : 'Saved'}</span>
+        {storageError ? (
+          <span className="warn editor-status" title="Pictures take up a lot of room. Try fewer or smaller pictures, or picture links.">
+            Couldn't save: browser storage is full
+          </span>
+        ) : (
+          <span className="hint editor-status">{dirty ? 'Unsaved changes' : 'Saved'}</span>
+        )}
         <button className="btn btn-small" onClick={() => onTestPlay(save())}>
           ▶ Test play
         </button>
@@ -257,8 +267,35 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
               {cat.clues.map((clue, ri) => {
                 const label = `${cat.name.trim() || `Category ${ci + 1}`}, row ${ri + 1}`;
                 const platter = isPlatterTile(board, ci, ri);
+                const key = `${ci}-${ri}`;
+                // setBoard takes a function here: the picture arrives after the file is read.
+                const setPicture = (imageUrl: string | undefined) => setBoard((b) => updateClue(b, ci, ri, { imageUrl }));
                 return (
-                  <div key={ri} className="editor-cell">
+                  <div
+                    key={ri}
+                    className={`editor-cell${dropTarget === key ? ' editor-cell-drop' : ''}`}
+                    onPaste={(e) => {
+                      const file = imageFromTransfer(e.clipboardData);
+                      if (!file) return;
+                      e.preventDefault();
+                      void pictureFromFile(file, setPicture);
+                    }}
+                    onDragOver={(e) => {
+                      if (!e.dataTransfer.types.includes('Files')) return;
+                      e.preventDefault();
+                      setDropTarget(key);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget(null);
+                    }}
+                    onDrop={(e) => {
+                      setDropTarget(null);
+                      const file = imageFromTransfer(e.dataTransfer);
+                      if (!file) return;
+                      e.preventDefault();
+                      void pictureFromFile(file, setPicture);
+                    }}
+                  >
                     <label className="editor-value">
                       <span className="sr-only">{label} value</span>
                       <input
@@ -271,7 +308,7 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
                       />
                     </label>
                     <textarea
-                      className={`text-input editor-clue${isEmpty(clue.clue) ? ' input-empty' : ''}`}
+                      className={`text-input editor-clue${isEmpty(clue.clue) && !clue.imageUrl ? ' input-empty' : ''}`}
                       value={clue.clue}
                       rows={3}
                       maxLength={1000}
@@ -279,6 +316,7 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
                       aria-label={`${label} ${platter ? 'survey question' : 'question'}`}
                       onChange={(e) => setBoard(updateClue(board, ci, ri, { clue: e.target.value }))}
                     />
+                    <PictureField imageUrl={clue.imageUrl} label={label} onChange={setPicture} />
                     {platter ? (
                       <PlatterEditor board={board} setBoard={setBoard} categoryIndex={ci} clueIndex={ri} label={label} />
                     ) : (

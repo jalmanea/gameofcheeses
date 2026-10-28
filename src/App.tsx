@@ -126,6 +126,7 @@ export function App() {
           key={screen.board.id}
           initial={screen.board}
           isNew={screen.isNew}
+          storageError={storageError}
           onSave={(board) => updateBoards(upsertBoard(boards, board))}
           onClose={() => setScreen({ kind: 'library' })}
           onTestPlay={(board) => playBoard(board, false)}

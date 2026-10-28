@@ -29,6 +29,7 @@ import { BOARD_FILE_FORMAT, exportBoard, exportFileName, importBoard } from './b
 import { LIBRARY_KEY, loadLibrary, saveLibrary, upsertBoard } from './library';
 import { SAMPLE_BOARD } from '../game/sampleBoard';
 import type { KeyValueStore } from '../game/persistence';
+import { fitWithin, isImageUrl } from './images';
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> } {
   const data = { ...initial };
@@ -303,5 +304,32 @@ describe('library storage', () => {
     const edited = { ...a, title: 'Edited' };
     expect(upsertBoard([a, b], edited).map((x) => x.title)).toEqual(['Edited', 'Untitled board']);
     expect(upsertBoard([a], b)).toHaveLength(2);
+  });
+});
+
+describe('question pictures', () => {
+  it('accepts web links and embedded pictures, nothing else', () => {
+    expect(isImageUrl('https://example.com/cat.png')).toBe(true);
+    expect(isImageUrl('data:image/jpeg;base64,/9j/4AAQ')).toBe(true);
+    expect(isImageUrl('javascript:alert(1)')).toBe(false);
+    expect(isImageUrl('data:text/html;base64,PGI+')).toBe(false);
+    expect(isImageUrl('ftp://example.com/cat.png')).toBe(false);
+  });
+
+  it('shrinks big pictures to fit, keeping their shape, and leaves small ones alone', () => {
+    expect(fitWithin(4000, 3000)).toEqual({ width: 1000, height: 750 });
+    expect(fitWithin(500, 2000)).toEqual({ width: 250, height: 1000 });
+    expect(fitWithin(300, 200)).toEqual({ width: 300, height: 200 });
+  });
+
+  it('keeps embedded pictures from board files, and drops unsafe ones', () => {
+    const picture = `data:image/jpeg;base64,${'A'.repeat(5000)}`;
+    const board = structuredClone(SAMPLE_BOARD);
+    board.categories[0].clues[0].imageUrl = picture;
+    board.categories[0].clues[1].imageUrl = 'javascript:alert(1)';
+    const r = importBoard(exportBoard(board), 'x');
+    if (!r.ok) throw new Error(r.error);
+    expect(r.board.categories[0].clues[0].imageUrl).toBe(picture);
+    expect(r.board.categories[0].clues[1].imageUrl).toBeUndefined();
   });
 });

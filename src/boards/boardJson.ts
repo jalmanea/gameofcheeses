@@ -2,6 +2,7 @@
 // checked field by field and rebuilt from scratch rather than trusted as-is.
 import type { Board, CheeseId, Clue, PlatterAnswer, PlatterPrompt } from '../game/types';
 import { MAX_PLATTER_ANSWERS } from '../game/platter';
+import { isImageUrl, MAX_IMAGE_URL } from './images';
 import {
   DEFAULT_CHEESE_SETTINGS,
   MAX_CATEGORIES,
@@ -62,8 +63,8 @@ function parseClue(v: unknown, where: string): Clue {
   const value = v.value;
   if (typeof value !== 'number' || !Number.isFinite(value)) fail(`${where} needs a numeric value`);
   const clue: Clue = { value: Math.round(value), clue: text(v.clue, `${where} clue`), answer: text(v.answer, `${where} answer`) };
-  const imageUrl = text(v.imageUrl, `${where} image`);
-  if (imageUrl) clue.imageUrl = imageUrl;
+  const imageUrl = text(v.imageUrl, `${where} picture`, MAX_IMAGE_URL).trim();
+  if (imageUrl && isImageUrl(imageUrl)) clue.imageUrl = imageUrl;
   if (v.platterAnswers !== undefined) clue.platterAnswers = parsePlatterAnswers(v.platterAnswers, `${where} survey`);
   return clue;
 }
