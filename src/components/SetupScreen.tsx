@@ -23,11 +23,13 @@ interface Props {
   /** Players and settings from the last game, to make a rematch quick. */
   initialPlayers?: PlayerInput[];
   initialSettings?: GameSettings;
+  phoneBuzzers: boolean;
+  onPhoneBuzzers: (on: boolean) => void;
   onStart: (players: PlayerInput[], settings: GameSettings) => void;
   onBack: () => void;
 }
 
-export function SetupScreen({ board, initialPlayers, initialSettings, onStart, onBack }: Props) {
+export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzzers, onPhoneBuzzers, onStart, onBack }: Props) {
   const [players, setPlayers] = useState<PlayerInput[]>(() =>
     initialPlayers && initialPlayers.length >= MIN_PLAYERS
       ? initialPlayers.map((p) => ({ name: p.name, color: p.color }))
@@ -172,6 +174,16 @@ export function SetupScreen({ board, initialPlayers, initialSettings, onStart, o
             </button>
           ))}
         </div>
+
+        <h2>Phone buzzers</h2>
+        <label className="setup-toggle">
+          <input type="checkbox" checked={phoneBuzzers} onChange={(e) => onPhoneBuzzers(e.target.checked)} /> Players buzz from
+          their phones
+        </label>
+        <p className="hint">
+          The board shows a code to scan. A buzz hides the question and pauses the timer, just like the buzz key; you still pick
+          who answers. Phones connect straight to this browser, so some school or office Wi-Fi may block them.
+        </p>
         <div className="row">
           <button
             type="button"

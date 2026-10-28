@@ -9,6 +9,8 @@ export const CHANNEL_NAME = 'game-of-cheeses:presenter';
 export type PresenterMessage =
   /** Host → audience: what to show. null when the host isn't in a game (library, editor…). */
   | { type: 'state'; state: GameState | null }
+  /** Host → audience: the phone buzzer room code to show, or null for none. */
+  | { type: 'buzzerRoom'; code: string | null }
   /** Host → audience: the host window closed. */
   | { type: 'hostGone' }
   /** Host → audience: who's there? (sent when the host window opens or reloads) */
@@ -39,6 +41,8 @@ export function isPresenterMessage(data: unknown): data is PresenterMessage {
   switch (data.type) {
     case 'state':
       return data.state === null || (isObject(data.state) && Array.isArray(data.state.players));
+    case 'buzzerRoom':
+      return data.code === null || (typeof data.code === 'string' && data.code.length <= 10);
     case 'hostGone':
     case 'who':
       return true;
@@ -69,6 +73,8 @@ const DEFAULT_TIMING: LinkTiming = { heartbeatMs: HEARTBEAT_MS, timeoutMs: AUDIE
 export interface HostLink {
   /** Sends the current state to every audience window (and remembers it for new ones). */
   publish(state: GameState | null): void;
+  /** Sends the buzzer room code to show (and remembers it for new audience windows). */
+  publishRoom(code: string | null): void;
   close(): void;
 }
 
@@ -80,6 +86,7 @@ export function createHostLink(
   /** Audience window id → when it was last heard from. */
   const audiences = new Map<string, number>();
   let latest: GameState | null = null;
+  let latestRoom: string | null = null;
   let closed = false;
   // Posting on a closed channel throws, and close() may run twice (pagehide, then unmount).
   const post = (m: PresenterMessage) => {
@@ -100,6 +107,7 @@ export function createHostLink(
       if (isNew) {
         handlers.onAudienceCount(audiences.size);
         post({ type: 'state', state: latest });
+        if (latestRoom) post({ type: 'buzzerRoom', code: latestRoom });
       }
     } else if (m.type === 'bye') {
       if (audiences.delete(m.id)) handlers.onAudienceCount(audiences.size);
@@ -122,6 +130,10 @@ export function createHostLink(
       latest = state;
       post({ type: 'state', state });
     },
+    publishRoom(code) {
+      latestRoom = code;
+      post({ type: 'buzzerRoom', code });
+    },
     close() {
       if (closed) return;
       post({ type: 'hostGone' });
@@ -141,7 +153,7 @@ export interface AudienceLink {
 export function createAudienceLink(
   channel: ChannelLike,
   id: string,
-  handlers: { onState(state: GameState | null): void; onHostGone(): void },
+  handlers: { onState(state: GameState | null): void; onHostGone(): void; onRoom?(code: string | null): void },
   timing: LinkTiming = DEFAULT_TIMING,
 ): AudienceLink {
   let closed = false;
@@ -159,6 +171,7 @@ export function createAudienceLink(
     const m: unknown = event.data;
     if (!isPresenterMessage(m)) return;
     if (m.type === 'state') handlers.onState(m.state);
+    else if (m.type === 'buzzerRoom') handlers.onRoom?.(m.code);
     else if (m.type === 'hostGone') handlers.onHostGone();
     else if (m.type === 'who') post({ type: 'hello', id });
   };

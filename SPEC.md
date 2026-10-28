@@ -135,7 +135,7 @@ broadcast snapshots.
 ## 8. Out of scope for v1 (possible later)
 
 - Keyboard or game-controller buzzers (Gamepad API), with arming and an early-buzz lockout
-- Phone buzzers (needs a backend)
+- A hosted transport for phone buzzers (Firebase or Supabase) for networks that block peer-to-peer
 - A collectible "cheese pantry" of player-held power-ups
 - Extra rounds (a doubled second board, a final round)
 - Audio/video clues, accounts, an online board library
@@ -146,5 +146,5 @@ broadcast snapshots.
 2. **Editor and library**: create, edit, save and delete boards, JSON import/export
 3. **Cheeses**: reveal splash, Cheese Guide, the simple cheeses first (Gouda, Swiss, Limburger, Brie, Mozzarella, Feta)
 4. **Timed and special cheeses**: Blue cheese, Aged Parmesan, Cheese Wheel, Cheese Platter
-5. **Presenter mode**: host and audience windows via `BroadcastChannel`
+5. **Presenter mode**: host and audience windows via `BroadcastChannel`; phone buzzers peer-to-peer (a buzz hides the question and pauses the timer; the host still picks who answers; buzzes clear whenever the question comes back)
 6. **Polish**: cheese visual identity, animations, original sound effects, results celebration

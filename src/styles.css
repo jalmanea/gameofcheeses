@@ -1604,3 +1604,184 @@ button.tile:hover:not(:disabled) {
   outline: 3px dashed var(--rind);
   outline-offset: 2px;
 }
+
+/* ---------- Phone buzzers ---------- */
+
+.setup-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+}
+.buzzer-panel {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.buzzer-room {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+.buzzer-panel-qr {
+  width: 8em;
+  height: 8em;
+}
+.buzzer-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.2em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phone-player-dot {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+}
+.buzz-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 1em;
+  padding: 0.4em 1em;
+  background: var(--wax);
+  color: var(--cream);
+  font-size: 1.15em;
+}
+.join-code {
+  color: var(--cheese);
+  font-size: 2em;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+.join-card {
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: 0.8em;
+  margin-top: 0.6em;
+  padding: 0.4em 0.9em;
+  border: 3px solid var(--cheese-deep);
+  border-radius: var(--radius);
+  background: var(--rind);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.4);
+}
+.join-qr {
+  width: 5.5em;
+  height: 5.5em;
+}
+.join-title {
+  font-weight: 700;
+}
+.join-url {
+  opacity: 0.75;
+  font-size: 0.85em;
+}
+
+/* The phone page */
+.phone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1em;
+  min-height: 100dvh;
+  padding: 1.5em 1em;
+  text-align: center;
+}
+.phone h1 {
+  margin: 0;
+  color: var(--cheese);
+}
+.phone-join {
+  justify-content: center;
+}
+.phone-join-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6em;
+  width: min(100%, 18em);
+}
+.phone-code-input {
+  font-size: 2em;
+  text-align: center;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.phone-message {
+  max-width: 22em;
+  font-size: 1.15em;
+}
+.phone-players {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  width: min(100%, 20em);
+}
+.phone-player {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.8em 1em;
+  border-left-width: 10px;
+  font-size: 1.3em;
+}
+.phone-buzzer {
+  padding-bottom: 2em;
+}
+.phone-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 1.2em;
+}
+.buzz-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  /* A circle as big as fits, in the middle of the screen. */
+  width: min(100%, 70dvh, 22em);
+  margin: auto 0;
+  padding: 0.5em;
+  border: 6px solid var(--rind);
+  border-radius: 50%;
+  aspect-ratio: 1;
+  background: var(--rind-light);
+  color: var(--cream);
+  font: inherit;
+  font-size: 1.4em;
+  font-weight: 800;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.buzz-button small {
+  font-size: 0.6em;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.buzz-button:not(:disabled) {
+  border-color: var(--cream);
+  background: var(--player, var(--wax));
+  font-size: 2.6em;
+  cursor: pointer;
+  box-shadow: 0 0.25em 0 var(--rind);
+}
+.buzz-button:not(:disabled):active {
+  transform: translateY(0.15em);
+  box-shadow: 0 0.1em 0 var(--rind);
+}
+.buzz-button.buzz-answering {
+  border-color: var(--cream);
+  background: var(--correct);
+}
+.buzz-button:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 4px;
+}

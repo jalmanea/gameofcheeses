@@ -52,13 +52,19 @@ function closeOnPageHide(close: () => void): () => void {
  * Host side: broadcasts `state` (null outside a game) to any TV windows and passes on keys
  * pressed there. Returns how many TV windows are listening.
  */
-export function useHostLink(state: GameState | null, onKey: (press: KeyPress) => void): { supported: boolean; audiences: number } {
+export function useHostLink(
+  state: GameState | null,
+  onKey: (press: KeyPress) => void,
+  buzzerRoom: string | null = null,
+): { supported: boolean; audiences: number } {
   const [audiences, setAudiences] = useState(0);
   const link = useRef<HostLink | null>(null);
   const onKeyRef = useRef(onKey);
   onKeyRef.current = onKey;
   const stateRef = useRef(state);
   stateRef.current = state;
+  const roomRef = useRef(buzzerRoom);
+  roomRef.current = buzzerRoom;
 
   useEffect(() => {
     const channel = openChannel();
@@ -68,6 +74,7 @@ export function useHostLink(state: GameState | null, onKey: (press: KeyPress) =>
       onKey: (press) => onKeyRef.current(press),
     });
     l.publish(stateRef.current);
+    l.publishRoom(roomRef.current);
     link.current = l;
     const stop = closeOnPageHide(() => l.close());
     return () => {
@@ -81,14 +88,25 @@ export function useHostLink(state: GameState | null, onKey: (press: KeyPress) =>
     link.current?.publish(state);
   }, [state]);
 
+  useEffect(() => {
+    link.current?.publishRoom(buzzerRoom);
+  }, [buzzerRoom]);
+
   return { supported: typeof BroadcastChannel !== 'undefined', audiences };
 }
 
 export type HostStatus = 'waiting' | 'connected' | 'gone';
 
 /** TV side: the latest state from the host window, and a way to forward key presses to it. */
-export function useAudienceLink(): { state: GameState | null; host: HostStatus; sendKey: (press: KeyPress) => void } {
+export function useAudienceLink(): {
+  state: GameState | null;
+  host: HostStatus;
+  /** The phone buzzer room code to show, if the host has one open. */
+  buzzerRoom: string | null;
+  sendKey: (press: KeyPress) => void;
+} {
   const [state, setState] = useState<GameState | null>(null);
+  const [buzzerRoom, setBuzzerRoom] = useState<string | null>(null);
   const [host, setHost] = useState<HostStatus>('waiting');
   const link = useRef<AudienceLink | null>(null);
 
@@ -103,8 +121,10 @@ export function useAudienceLink(): { state: GameState | null; host: HostStatus; 
       },
       onHostGone: () => {
         setState(null);
+        setBuzzerRoom(null);
         setHost('gone');
       },
+      onRoom: setBuzzerRoom,
     });
     link.current = l;
     const stop = closeOnPageHide(() => l.close());
@@ -115,5 +135,5 @@ export function useAudienceLink(): { state: GameState | null; host: HostStatus; 
   }, []);
 
   const sendKey = useRef((press: KeyPress) => link.current?.sendKey(press)).current;
-  return { state, host, sendKey };
+  return { state, host, buzzerRoom, sendKey };
 }

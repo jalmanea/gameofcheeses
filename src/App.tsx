@@ -17,6 +17,7 @@ import { GameScreen } from './components/GameScreen';
 import { useHostKeys } from './useHostKeys';
 import { useHostLink, ViewContext } from './presenter/presenter';
 import { SoundOutputContext } from './sound/useSounds';
+import { useBuzzerRoom } from './buzzer/useBuzzerRoom';
 
 type Screen =
   | { kind: 'library' }
@@ -31,6 +32,28 @@ type AppAction = SessionAction | { type: 'load'; session: GameSession | null };
 function appReducer(session: GameSession | null, action: AppAction): GameSession | null {
   if (action.type === 'load') return action.session;
   return session ? sessionReducer(session, action) : session;
+}
+
+const BUZZERS_KEY = 'game-of-cheeses:phone-buzzers';
+
+/** Whether phone buzzers are on: a preference kept between games. */
+function usePhoneBuzzers(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(BUZZERS_KEY) === 'on';
+    } catch {
+      return false;
+    }
+  });
+  const set = (value: boolean) => {
+    setOn(value);
+    try {
+      localStorage.setItem(BUZZERS_KEY, value ? 'on' : 'off');
+    } catch {
+      // ignore
+    }
+  };
+  return [on, set];
 }
 
 function inProgress(session: GameSession | null): boolean {
@@ -57,8 +80,13 @@ export function App() {
   };
 
   const forwardKey = useHostKeys(screen.kind === 'game' ? session : null, dispatch);
+  const inGame = screen.kind === 'game' ? (session?.present ?? null) : null;
+  // Phone buzzers: the room is open while the game is on screen.
+  const [phoneBuzzers, setPhoneBuzzers] = usePhoneBuzzers();
+  const [showJoinCode, setShowJoinCode] = useState(true);
+  const buzzerRoom = useBuzzerRoom(inGame, !!inGame && phoneBuzzers, dispatch);
   // TV windows show the game while it's on screen here, and a title card otherwise.
-  const presenter = useHostLink(screen.kind === 'game' ? (session?.present ?? null) : null, forwardKey);
+  const presenter = useHostLink(inGame, forwardKey, buzzerRoom?.status === 'open' && showJoinCode ? buzzerRoom.code : null);
 
   /** Goes to game setup, after confirming if that would replace an unfinished game. */
   const playBoard = (board: Board, checkWarnings = true) => {
@@ -139,6 +167,8 @@ export function App() {
           board={screen.board}
           initialPlayers={session?.present.players}
           initialSettings={session?.present.settings}
+          phoneBuzzers={phoneBuzzers}
+          onPhoneBuzzers={setPhoneBuzzers}
           onStart={(players, settings) => startGame(screen.board, players, settings)}
           onBack={() => setScreen({ kind: 'library' })}
         />
@@ -161,6 +191,7 @@ export function App() {
                 playBoard(boards.find((b) => b.id === played.id) ?? played, false);
               }}
               audiences={presenter.supported ? presenter.audiences : null}
+              buzzers={{ room: buzzerRoom, setOn: setPhoneBuzzers, showCode: showJoinCode, setShowCode: setShowJoinCode }}
             />
           </SoundOutputContext.Provider>
         </ViewContext.Provider>

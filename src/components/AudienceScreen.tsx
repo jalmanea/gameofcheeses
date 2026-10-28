@@ -24,7 +24,7 @@ function useIsFullscreen(): boolean {
  * the host's shortcuts keep working if this window has the focus. F is fullscreen.
  */
 export function AudienceScreen() {
-  const { state, host, sendKey } = useAudienceLink();
+  const { state, host, buzzerRoom, sendKey } = useAudienceLink();
   const fullscreen = useIsFullscreen();
   // The fullscreen tip covers part of the scores, so during a game it only shows for a while.
   const [tipTime, setTipTime] = useState(true);
@@ -59,7 +59,7 @@ export function AudienceScreen() {
       {state ? (
         <ViewContext.Provider value="audience">
           <SoundOutputContext.Provider value>
-            <GameStage state={state} dispatch={ignore} onExit={ignore} onRematch={ignore} />
+            <GameStage state={state} dispatch={ignore} onExit={ignore} onRematch={ignore} buzzerRoom={buzzerRoom} />
           </SoundOutputContext.Provider>
         </ViewContext.Provider>
       ) : (

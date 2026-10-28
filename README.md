@@ -92,6 +92,26 @@ still work after clicking on the TV. The two windows talk over `BroadcastChannel
 be in the same browser on the same computer. Without a TV window everything works in one window
 as before. If the browser blocks the window, allow pop-ups for the site.
 
+## Phone buzzers
+
+Tick **Players buzz from their phones** at game setup (or use **📱 Buzzers** in the game toolbar).
+The board then shows a QR code and a five-letter room code, on the TV window too. Players scan it
+(or open the game with `?buzz=` and type the code), pick their name, and get one big button.
+
+A buzz from a phone does exactly what the host's `Space` does: the question hides and the timer
+pauses. It doesn't pick who answers; the host still does that (number keys or the score cards),
+helped by a **Buzzed: 1. Ann 2. Bob** strip showing the order the buzzes arrived. Others can keep
+buzzing to get in line until the host picks someone. When the question comes back (a wrong
+answer, or `Esc` to cancel the buzz) the buzzes are cleared and every phone that can still answer
+opens again. Phones show whether they're waiting, open, in line, answering or out.
+
+Phones connect straight to the host's browser (WebRTC through [PeerJS](https://peerjs.com/); its
+free public server only introduces them), so there's no backend to run. Some school and office
+networks block these direct connections: mobile data usually works. Phones reconnect by themselves
+after a blip, and a reload keeps the same room code for the tab. The connection sits behind a
+small interface (`src/buzzer/transport.ts`), so a hosted service such as Firebase or Supabase can be
+added as another transport.
+
 ## Look and sound
 
 Every cheese has its own illustration (hand-made inline SVG, no image files), which comes to life
@@ -140,6 +160,9 @@ adjustment and board-control override.
 - `src/presenter/` holds the TV window link: `link.ts` (the `BroadcastChannel` protocol: state
   broadcasts, hello/bye/heartbeat, forwarded keys) and `presenter.ts` (React hooks and the
   view-mode context: `single`, `host` or `audience`)
+- `src/buzzer/` holds phone buzzers: `protocol.ts` (messages, what each phone shows, room
+  codes; pure), `transport.ts` (the swappable connection interface), `peerTransport.ts` (PeerJS)
+  and `useBuzzerRoom.ts` (the host's room); `BuzzerPhone.tsx` is the phone page
 - `src/game/soundCues.ts` works out which sounds a change of state calls for (pure);
   `src/sound/` synthesises them and plays them in the window that has the speakers
 - `src/art/CheeseArt.tsx` holds the cheese illustrations and the brand wedge

@@ -62,6 +62,21 @@ describe('presenter link', () => {
     expect(a.seen.states).toEqual([STATE, null]);
   });
 
+  it('tells audience windows the buzzer room code, including ones that open later', async () => {
+    const h = host();
+    const rooms: (string | null)[] = [];
+    links.push(createAudienceLink(channel(), 'tv1', { onState: () => {}, onHostGone: () => {}, onRoom: (c) => rooms.push(c) }));
+    await settle();
+    h.link.publishRoom('ABC2D');
+    await settle();
+    expect(rooms).toEqual(['ABC2D']);
+    const later: (string | null)[] = [];
+    links.push(createAudienceLink(channel(), 'tv2', { onState: () => {}, onHostGone: () => {}, onRoom: (c) => later.push(c) }));
+    await settle();
+    expect(later).toEqual(['ABC2D']);
+    expect(isPresenterMessage({ type: 'buzzerRoom', code: '<script>'.repeat(5) })).toBe(false);
+  });
+
   it('finds audience windows that were open before the host (re)loaded', async () => {
     const a = audience('tv');
     await settle();
