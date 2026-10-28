@@ -114,7 +114,7 @@ export function LibraryScreen(props: Props) {
                   <div className="board-item-info">
                     <strong className="board-item-title">{board.title || 'Untitled board'}</strong>
                     <span className="hint">
-                      {board.categories.length} categories × {rowCount(board)} clues
+                      {board.categories.length} categories × {rowCount(board)} questions
                       {warnings.length > 0 && (
                         <span className="warn" title={warnings.join('\n')}>
                           {' '}
@@ -160,7 +160,7 @@ function SavedGameCard({ session, onResume, onDiscard }: { session: GameSession;
     <section className="panel panel-wide saved-game">
       <h2>{finished ? 'Last game' : 'Game in progress'}</h2>
       <p className="hint">
-        {state.board.title} · {finished ? 'finished' : `${left} of ${tiles.length} clues left`}
+        {state.board.title} · {finished ? 'finished' : `${left} of ${tiles.length} questions left`}
       </p>
       <ul className="resume-scores">
         {state.players.map((p) => (

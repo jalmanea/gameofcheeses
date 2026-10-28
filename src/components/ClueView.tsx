@@ -73,7 +73,7 @@ export function ClueView({ state, active, dispatch }: Props) {
           <p className="stage-title">
             <span className="control-dot" style={{ background: picker.color }} /> {picker.name} can't answer this one.
           </p>
-          <p>Who gets the clue? They'll answer it alone.</p>
+          <p>Who gets the question? They'll answer it alone.</p>
           {!audience && (
             <div className="judging">
               {state.players.map((p, i) =>
@@ -273,7 +273,7 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
                   Buzz! <kbd>Space</kbd>
                 </button>
               )}
-              {escButton ?? <span className="hint">Reveal the answer to close this clue.</span>}
+              {escButton ?? <span className="hint">Reveal the answer to close this question.</span>}
             </>
           )}
         </div>

@@ -26,8 +26,8 @@ The home screen is the board library: play, edit, duplicate, export or delete bo
 new one, or import a `.board.json` file. A game in progress shows at the top, so you can leave
 it and resume it later (even after a refresh).
 
-The editor mirrors the board: 3–8 categories × 3–6 rows, each cell with a value, clue and
-answer. Empty fields are outlined, a summary lists what's missing, and you're warned before
+The editor mirrors the board: 3–8 categories × 3–6 rows, each cell with a value, a question and
+its answer (a plain answer, not phrased as a question). Empty fields are outlined, a summary lists what's missing, and you're warned before
 leaving with unsaved changes. **Test play** saves the board and starts a game with it.
 
 Boards are stored in this browser's localStorage, so export the ones you want to keep or share.
@@ -36,8 +36,9 @@ Imported files are checked before they're added and always come in as a new boar
 **From JeopardyLabs…** imports a game from [JeopardyLabs](https://jeopardylabs.com). JeopardyLabs
 doesn't let other sites load its pages, so paste the game's link, open it, view its page source
 (`Ctrl+U`, or `⌥⌘U` on a Mac), copy all of it and paste it in, or save the page and pick the file.
-Categories, values, clues, answers and the first picture of each clue come across (pictures load
-from the web during play); boards bigger than 8 × 6 are trimmed.
+Categories, values, questions, answers and the first picture of each question come across (pictures
+load from the web during play); answers phrased Jeopardy!-style ("What is Paris?") become plain
+answers ("Paris"), and boards bigger than 8 × 6 are trimmed.
 
 ## Cheeses
 
@@ -55,12 +56,13 @@ first (`Space` to continue), then the rule applies:
 | Aged Parmesan | Never hidden: the author puts it on a clue and it shows on the board. It gains 10% of its value each turn nobody picks it (a turn = another tile closing), up to ×3 |
 | Blue cheese | The value drops 5% of the printed value per second, down to 20%. It pauses with the timer (on a buzz) and carries on after a wrong answer |
 | Cheese Wheel | `Space` spins for ×0.5, ×1, ×1.5, ×2 or ×3, then `Space` shows the clue |
-| Cheese Platter | A survey round instead of the clue (below) |
+| Cheese Platter | A survey round instead of a question and answer (below) |
 
-**Cheese Platter.** Each board has a pool of Platter prompts (edit them with **🍽️ Platter
-prompts** in the editor): a question and 4–8 answers with popularity points, usually adding up to
-about 100. Each Platter tile gets its own prompt when the game starts, so a board never has more
-Platters than prompts. Starting with the picker, players answer in turn: press the slot's number
+**Cheese Platter.** Never random: pick it in a tile's cheese menu in the editor, and that tile
+then holds a survey instead of a question and answer: the survey question ("Name something you
+bring to a picnic") and 4–8 answers with popularity points, usually adding up to about 100. It is
+always played as a Platter (the host can't switch it off at setup), and a tile whose survey isn't
+filled in plays as a normal question. Starting with the picker, players answer in turn: press the slot's number
 (`1`–`8`, most popular first) or click it to flip it, which pays that player
 `points ÷ 100 × pot` (pot = 2 × tile value by default, set under **🧀 Cheeses**), or `X` for a
 strike. Two strikes and a player is out. The round ends when every answer is found, everyone is
@@ -68,7 +70,7 @@ out, or the host presses `Enter`; the rest of the answers are then shown and `Es
 tile. Board control stays with the picker.
 
 In the editor, **🧀 Cheeses** sets how many random cheeses to hide, which cheeses they're picked
-from, and lets you fix a cheese on a specific clue. At game setup the host can switch off any of
+from, and lets you fix a cheese on a specific tile. At game setup the host can switch off any of
 the board's cheeses for that game. Played tiles show the cheese they hid. The **Cheese Guide**
 (from the library) lists every cheese.
 

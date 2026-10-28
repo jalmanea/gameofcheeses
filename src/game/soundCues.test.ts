@@ -62,7 +62,8 @@ describe('soundCues', () => {
   });
 
   it('flips Platter answers and gives strikes', () => {
-    const s = gameReducer(gameReducer(game('platter'), pick), { type: 'dismissCheese', at: 0 });
+    // The sample board's Cheese Platter is on Arts & Music 800.
+    const s = gameReducer(gameReducer(createGame(SAMPLE_BOARD, PLAYERS), { ...pick, categoryIndex: 5, clueIndex: 3 }), { type: 'dismissCheese', at: 0 });
     const answerIndex = 0;
     expect(cuesOf(s, { type: 'platterReveal', answerIndex }, { type: 'platterStrike' })).toEqual([['platterFound'], ['strike']]);
   });

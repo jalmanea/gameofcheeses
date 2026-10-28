@@ -1212,44 +1212,33 @@ button.platter-slot:hover:not(:disabled) {
   font-size: 0.85em;
 }
 
-/* Editor: Platter prompts */
-.platter-editor {
+/* Editor: a Cheese Platter tile's survey answers */
+.platter-cell {
   display: flex;
   flex-direction: column;
-  gap: 0.8em;
-  max-width: 48em;
-  margin: 0 auto;
+  gap: 0.3em;
 }
-.platter-prompt-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4em;
-  padding: 0.6em;
-  border-radius: var(--radius);
-  background: var(--rind-mid);
-}
-.platter-prompt-head,
 .platter-answer-row {
   display: flex;
   align-items: center;
-  gap: 0.4em;
-}
-.platter-prompt-head .text-input {
-  flex: 1;
-  font-weight: 700;
+  gap: 0.2em;
 }
 .platter-answers {
   display: flex;
   flex-direction: column;
-  gap: 0.3em;
+  gap: 0.2em;
   margin: 0;
-  padding-left: 2.2em;
+  padding: 0;
+  list-style: none;
 }
 .platter-answer-row .text-input:first-child {
   flex: 1;
+  min-width: 0;
 }
 .platter-points {
-  width: 5em;
+  width: 4.4em;
+  padding-inline: 0.3em;
+  flex: none;
 }
 
 /* ---------- Presenter mode (TV window + host view) ---------- */

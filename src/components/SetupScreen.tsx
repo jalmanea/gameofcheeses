@@ -41,7 +41,8 @@ export function SetupScreen({ board, initialPlayers, initialSettings, onStart, o
   const available = boardCheeses(board);
   const [cheeses, setCheeses] = useState(available);
   const { randomCount, fixed } = board.cheeseSettings;
-  const fixedOn = fixed.filter((f) => cheeses.includes(f.cheese)).length;
+  // The Cheese Platter can't be switched off, so it always counts.
+  const fixedOn = fixed.filter((f) => f.cheese === 'platter' || cheeses.includes(f.cheese)).length;
   const randomOn = available.some((c) => cheeses.includes(c) && board.cheeseSettings.pool.includes(c)) ? randomCount : 0;
 
   const update = (i: number, patch: Partial<PlayerInput>) =>
@@ -155,9 +156,9 @@ export function SetupScreen({ board, initialPlayers, initialSettings, onStart, o
           </>
         )}
 
-        <h2>Clue timer</h2>
-        <p className="hint">Counts down while a clue is shown. It pauses while a player answers.</p>
-        <div className="timer-choices" role="radiogroup" aria-label="Clue timer">
+        <h2>Question timer</h2>
+        <p className="hint">Counts down while a question is shown. It pauses while a player answers.</p>
+        <div className="timer-choices" role="radiogroup" aria-label="Question timer">
           {[null, ...TIMER_CHOICES].map((secs) => (
             <button
               key={secs ?? 'off'}

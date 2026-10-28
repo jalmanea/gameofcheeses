@@ -1,5 +1,5 @@
 // Cheese Platter survey rounds (SPEC.md §4). Pure helpers used by the reducer and the UI.
-import type { Board, Player, PlatterPrompt, PlatterRound } from './types';
+import type { Board, Clue, Player, PlatterPrompt, PlatterRound } from './types';
 
 export const MIN_PLATTER_ANSWERS = 4;
 export const MAX_PLATTER_ANSWERS = 8;
@@ -16,8 +16,20 @@ export function isUsablePrompt(p: PlatterPrompt): boolean {
   return !!p.prompt.trim() && p.answers.some(usableAnswer);
 }
 
-export function usablePromptIndexes(board: Board): number[] {
-  return board.platterPrompts.flatMap((p, i) => (isUsablePrompt(p) ? [i] : []));
+/** A Platter tile's survey (its question and answers), or null if the clue has no survey answers. */
+export function cluePlatter(clue: Clue): PlatterPrompt | null {
+  return clue.platterAnswers ? { prompt: clue.clue, answers: clue.platterAnswers } : null;
+}
+
+/** The survey on a tile of the board, or null. */
+export function tilePlatter(board: Board, categoryIndex: number, clueIndex: number): PlatterPrompt | null {
+  const clue = board.categories[categoryIndex]?.clues[clueIndex];
+  return clue ? cluePlatter(clue) : null;
+}
+
+/** Empty answers for a new survey. */
+export function blankPlatterAnswers(): PlatterPrompt['answers'] {
+  return Array.from({ length: MIN_PLATTER_ANSWERS }, () => ({ text: '', points: 0 }));
 }
 
 /**
@@ -51,8 +63,8 @@ export function nextTurn(players: Player[], round: PlatterRound, fromId: string,
   return null;
 }
 
-export function startPlatter(promptIndex: number, pickerId: string): PlatterRound {
-  return { promptIndex, found: [], strikes: {}, turnPlayerId: pickerId, finished: false };
+export function startPlatter(pickerId: string): PlatterRound {
+  return { found: [], strikes: {}, turnPlayerId: pickerId, finished: false };
 }
 
 /** The answer was given by the player whose turn it is: they score, and play moves on. */

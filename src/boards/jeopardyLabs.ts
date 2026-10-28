@@ -4,7 +4,8 @@
 // http(s) image links make it into the board.
 //
 // JeopardyLabs names things the Jeopardy! way round: the "answer" is what's shown on the board
-// (our clue) and the "question" is the response (our answer).
+// (our question) and the "question" is the response (our answer). Responses phrased as a
+// question ("What is Paris?") are turned into plain answers ("Paris").
 import type { Board, Clue } from '../game/types';
 import {
   DEFAULT_CHEESE_SETTINGS,
@@ -57,6 +58,13 @@ function decodeEntities(s: string): string {
     }
     return NAMED_ENTITIES[name.toLowerCase()] ?? whole;
   });
+}
+
+/** "What is Paris?" → "Paris". Anything not phrased that way is left as it is. */
+export function plainAnswer(response: string): string {
+  const m = /^(?:what|who|where|when|which)(?:'s| is| are| was| were)\s+([\s\S]+?)\s*\?*$/i.exec(response.trim());
+  if (!m) return response;
+  return m[1].charAt(0).toUpperCase() + m[1].slice(1);
 }
 
 /** Rich text to plain text, keeping line breaks between paragraphs. */
@@ -166,7 +174,7 @@ export function parseJeopardyLabs(html: string, newId: string): JeopardyLabsResu
     const clue: Clue = {
       value: Number.isFinite(points) && points > 0 ? points : defaultValue(row - 1),
       clue: htmlToText(front),
-      answer: htmlToText(back),
+      answer: plainAnswer(htmlToText(back)),
     };
     const imageUrl = firstImage(front);
     if (imageUrl) clue.imageUrl = imageUrl;
@@ -175,7 +183,7 @@ export function parseJeopardyLabs(html: string, newId: string): JeopardyLabsResu
     rowsInGame = Math.max(rowsInGame, row);
   }
   if (rowsInGame < MIN_ROWS) {
-    return { ok: false, error: `A board needs at least ${MIN_ROWS} clues per category (this game has ${rowsInGame}).` };
+    return { ok: false, error: `A board needs at least ${MIN_ROWS} questions per category (this game has ${rowsInGame}).` };
   }
 
   const notes: string[] = [];
@@ -199,9 +207,9 @@ export function parseJeopardyLabs(html: string, newId: string): JeopardyLabsResu
       return { value: rowValue(ri), clue: '', answer: '' };
     }),
   }));
-  if (missing) notes.push(`${plural(missing, 'clue was', 'clues were')} missing and left empty.`);
+  if (missing) notes.push(`${plural(missing, 'question was', 'questions were')} missing and left empty.`);
   const images = categories.flatMap((c) => c.clues).filter((c) => c.imageUrl).length;
-  if (images) notes.push(`${plural(images, 'clue has a picture', 'clues have pictures')}, loaded from the web during play.`);
+  if (images) notes.push(`${plural(images, 'question has a picture', 'questions have pictures')}, loaded from the web during play.`);
   if (lostImages) {
     notes.push(
       `${plural(lostImages, "picture couldn't", "pictures couldn't")} be imported. Paste the page's source instead, or save the page as "HTML only".`,
@@ -214,7 +222,6 @@ export function parseJeopardyLabs(html: string, newId: string): JeopardyLabsResu
       id: newId,
       title: pageTitle(html) || 'Imported board',
       categories,
-      platterPrompts: [],
       cheeseSettings: { ...DEFAULT_CHEESE_SETTINGS },
     },
     notes,

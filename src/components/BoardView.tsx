@@ -23,7 +23,7 @@ export function BoardView({ state, dispatch }: Props) {
         <p className="control">
           <span className="control-dot" style={{ background: picker.color }} />
           <span>
-            <strong>{picker.name}</strong>, pick a clue!
+            <strong>{picker.name}</strong>, pick a question!
           </span>
         </p>
       )}

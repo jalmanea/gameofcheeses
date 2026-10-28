@@ -13,12 +13,10 @@ import {
   setFixedCheese,
   fixedCheeseAt,
   addPlatterAnswer,
-  addPlatterPrompt,
+  migrateBoard,
   platterPromptProblems,
   removePlatterAnswer,
-  removePlatterPrompt,
   setPlatterPotMultiplier,
-  setPlatterQuestion,
   updatePlatterAnswer,
   setRandomCheeseCount,
   toggleCheeseInPool,
@@ -111,7 +109,7 @@ describe('board operations', () => {
     expect(summarizeWarnings(w)).toEqual([
       'The board has no title',
       '3 categories have no name',
-      '9 clues are empty',
+      '9 questions are empty',
       '9 answers are empty',
       '1 value is not a positive number',
     ]);
@@ -171,45 +169,58 @@ describe('cheese settings in the editor', () => {
   });
 });
 
-describe('Platter prompts in the editor', () => {
+describe('Cheese Platter tiles in the editor', () => {
   const blank = () => createBlankBoard('x');
+  const answers = (b: ReturnType<typeof blank>) => b.categories[0].clues[0].platterAnswers;
 
-  it('adds, edits and removes prompts and answers (4–8 answers)', () => {
-    let b = addPlatterPrompt(blank());
-    expect(b.platterPrompts).toEqual([{ prompt: '', answers: Array(4).fill({ text: '', points: 0 }) }]);
-    b = setPlatterQuestion(b, 0, 'Name a cheese');
-    b = updatePlatterAnswer(b, 0, 1, { text: 'Brie', points: 30 });
-    expect(b.platterPrompts[0].prompt).toBe('Name a cheese');
-    expect(b.platterPrompts[0].answers[1]).toEqual({ text: 'Brie', points: 30 });
-    expect(removePlatterAnswer(b, 0, 0)).toBe(b); // already at the minimum
-    for (let i = 0; i < 6; i++) b = addPlatterAnswer(b, 0);
-    expect(b.platterPrompts[0].answers).toHaveLength(8);
-    b = removePlatterAnswer(b, 0, 1);
-    expect(b.platterPrompts[0].answers).toHaveLength(7);
-    expect(b.platterPrompts[0].answers.some((a) => a.text === 'Brie')).toBe(false);
-    expect(removePlatterPrompt(b, 0).platterPrompts).toEqual([]);
+  it('gives a Platter tile survey answers to edit (4–8), and takes them away when it stops being one', () => {
+    let b = setFixedCheese(blank(), 0, 0, 'platter');
+    expect(answers(b)).toEqual(Array(4).fill({ text: '', points: 0 }));
+    b = updateClue(b, 0, 0, { clue: 'Name a cheese' });
+    b = updatePlatterAnswer(b, 0, 0, 1, { text: 'Brie', points: 30 });
+    expect(answers(b)?.[1]).toEqual({ text: 'Brie', points: 30 });
+    expect(removePlatterAnswer(b, 0, 0, 0)).toBe(b); // already at the minimum
+    for (let i = 0; i < 6; i++) b = addPlatterAnswer(b, 0, 0);
+    expect(answers(b)).toHaveLength(8);
+    b = removePlatterAnswer(b, 0, 0, 1);
+    expect(answers(b)).toHaveLength(7);
+    expect(answers(b)?.some((a) => a.text === 'Brie')).toBe(false);
+    expect(addPlatterAnswer(b, 0, 1)).toBe(b); // not a Platter tile
+    const plain = setFixedCheese(b, 0, 0, 'feta');
+    expect(answers(plain)).toBeUndefined();
+    expect(plain.categories[0].clues[0].clue).toBe('Name a cheese');
   });
 
-  it('describes what is wrong with a prompt', () => {
+  it('describes what is wrong with a survey', () => {
     expect(platterPromptProblems({ prompt: '', answers: [{ text: 'A', points: 0 }] })).toEqual([
-      'no question',
       'needs 4–8 answers',
       'an answer has no points',
     ]);
-    expect(SAMPLE_BOARD.platterPrompts.flatMap(platterPromptProblems)).toEqual([]);
   });
 
-  it('warns about bad prompts and too few prompts for the Platters', () => {
+  it('checks a Platter tile for its question and survey, not for a single answer', () => {
     let b = setFixedCheese(blank(), 0, 0, 'platter');
-    expect(summarizeWarnings(validateBoard(b))).toContain('Not enough Platter prompts for the Cheese Platters');
-    b = addPlatterPrompt(b);
-    expect(summarizeWarnings(validateBoard(b))).toContain('1 Platter prompt needs fixing');
-    // An unusable prompt doesn't count towards the Platters.
-    expect(summarizeWarnings(validateBoard(b))).toContain('Not enough Platter prompts for the Cheese Platters');
-    const sampleWithPlatters = { ...SAMPLE_BOARD, cheeseSettings: { ...SAMPLE_BOARD.cheeseSettings, randomCount: 3, pool: ['platter' as const] } };
-    expect(summarizeWarnings(validateBoard(sampleWithPlatters))).toEqual([]);
-    const noPrompts = { ...sampleWithPlatters, platterPrompts: [] };
-    expect(summarizeWarnings(validateBoard(noPrompts))).toEqual(['Not enough Platter prompts for the Cheese Platters']);
+    const warnings = () => validateBoard(b).filter((w) => 'categoryIndex' in w && w.categoryIndex === 0 && 'clueIndex' in w && w.clueIndex === 0);
+    expect(warnings().map((w) => w.kind)).toEqual(['emptyClue', 'badPlatter']);
+    b = updateClue(b, 0, 0, { clue: 'Name a cheese' });
+    ['Brie', 'Feta', 'Gouda', 'Swiss'].forEach((text, j) => (b = updatePlatterAnswer(b, 0, 0, j, { text, points: 25 })));
+    expect(warnings()).toEqual([]);
+    expect(summarizeWarnings(validateBoard(SAMPLE_BOARD))).toEqual([]);
+  });
+
+  it("moves an old board's Platter prompts onto its Platter tiles", () => {
+    const prompt = { prompt: 'Name a cheese', answers: ['Brie', 'Feta', 'Gouda', 'Swiss'].map((text) => ({ text, points: 25 })) };
+    const old = {
+      ...setFixedCheese(setFixedCheese(blank(), 0, 0, 'feta'), 1, 2, 'platter'),
+      platterPrompts: [{ prompt: '', answers: [] }, prompt],
+    };
+    old.categories[1].clues[2] = { value: 600, clue: 'Old clue', answer: 'Old answer' };
+    old.cheeseSettings.pool = ['platter', 'swiss'];
+    const b = migrateBoard(old);
+    expect('platterPrompts' in b).toBe(false);
+    expect(b.categories[1].clues[2]).toEqual({ value: 600, clue: 'Name a cheese', answer: '', platterAnswers: prompt.answers });
+    expect(b.cheeseSettings.pool).toEqual(['swiss']);
+    expect(migrateBoard(b)).toEqual(b);
   });
 });
 
@@ -224,7 +235,6 @@ describe('JSON import/export', () => {
     const result = importBoard(JSON.stringify(bare), 'id1');
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.board.platterPrompts).toEqual([]);
       expect(result.board.cheeseSettings.platterPotMultiplier).toBe(2);
     }
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jeopardyLabsGameUrl, parseJeopardyLabs } from './jeopardyLabs';
+import { jeopardyLabsGameUrl, parseJeopardyLabs, plainAnswer } from './jeopardyLabs';
 import { validateBoard } from './boardOps';
 
 interface FakeCell {
@@ -65,6 +65,17 @@ describe('JeopardyLabs links', () => {
   });
 });
 
+describe('JeopardyLabs answers', () => {
+  it('turns responses phrased as questions into plain answers', () => {
+    expect(plainAnswer('What is Paris?')).toBe('Paris');
+    expect(plainAnswer('who is george washington')).toBe('George washington');
+    expect(plainAnswer("What's the Black Sea?")).toBe('The Black Sea');
+    expect(plainAnswer('What are mitochondria??')).toBe('Mitochondria');
+    expect(plainAnswer('Paris')).toBe('Paris');
+    expect(plainAnswer('Whatever')).toBe('Whatever');
+  });
+});
+
 describe('JeopardyLabs import', () => {
   it('reads the title, categories, values, clues and answers', () => {
     const page = fakePage('Weather', ['Water Cycle', 'Clouds', 'Weather <br>Vocabulary'], grid(3, 3));
@@ -102,7 +113,7 @@ describe('JeopardyLabs import', () => {
       answer: 'Japan',
       imageUrl: 'https://jeopardylabs.com/ugc/2021-05-06%2Fjapan.gif',
     });
-    expect(r.notes).toEqual(['1 clue has a picture, loaded from the web during play.']);
+    expect(r.notes).toEqual(['1 question has a picture, loaded from the web during play.']);
   });
 
   it('drops pictures that are not web links, and says so', () => {
@@ -133,7 +144,7 @@ describe('JeopardyLabs import', () => {
     const r = parseJeopardyLabs(fakePage('Gaps', ['A', 'B', 'C'], cells), 'id');
     if (!r.ok) throw new Error(r.error);
     expect(r.board.categories[2].clues[2]).toEqual({ value: 30, clue: '', answer: '' });
-    expect(r.notes).toEqual(['1 clue was missing and left empty.']);
+    expect(r.notes).toEqual(['1 question was missing and left empty.']);
   });
 
   it('explains what went wrong with pages it cannot use', () => {
@@ -143,6 +154,6 @@ describe('JeopardyLabs import', () => {
     const tooSmall = parseJeopardyLabs(fakePage('Small', ['A', 'B'], grid(2, 3)), 'id');
     expect(tooSmall).toEqual({ ok: false, error: 'A board needs at least 3 categories (this game has 2).' });
     const tooShort = parseJeopardyLabs(fakePage('Short', ['A', 'B', 'C'], grid(3, 2)), 'id');
-    expect(tooShort).toEqual({ ok: false, error: 'A board needs at least 3 clues per category (this game has 2).' });
+    expect(tooShort).toEqual({ ok: false, error: 'A board needs at least 3 questions per category (this game has 2).' });
   });
 });

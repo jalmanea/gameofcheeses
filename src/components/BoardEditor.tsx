@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   addCategory,
   fixedCheeseAt,
+  isPlatterTile,
   MAX_CATEGORIES,
   MAX_RANDOM_CHEESES,
   MAX_ROWS,
@@ -45,7 +46,6 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
   const [board, setBoard] = useState(initial);
   const [saved, setSaved] = useState(isNew ? null : initial);
   const [showCheeses, setShowCheeses] = useState(false);
-  const [view, setView] = useState<'clues' | 'platter'>('clues');
   const cs = board.cheeseSettings;
   const dirty = saved === null || JSON.stringify(board) !== JSON.stringify(saved);
   const rows = rowCount(board);
@@ -75,13 +75,13 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
   const removeColumn = (ci: number) => {
     const c = board.categories[ci];
     const hasContent = !!c.name.trim() || c.clues.some((x) => x.clue.trim() || x.answer.trim());
-    if (hasContent && !window.confirm(`Remove the category "${c.name.trim() || `#${ci + 1}`}" and its clues?`)) return;
+    if (hasContent && !window.confirm(`Remove the category "${c.name.trim() || `#${ci + 1}`}" and its questions?`)) return;
     setBoard(removeCategory(board, ci));
   };
 
   const shrinkRows = () => {
     const last = board.categories.map((c) => c.clues[rows - 1]);
-    if (last.some((x) => x.clue.trim() || x.answer.trim()) && !window.confirm('Remove the bottom row and its clues?')) return;
+    if (last.some((x) => x.clue.trim() || x.answer.trim()) && !window.confirm('Remove the bottom row and its questions?')) return;
     setBoard(setRowCount(board, rows - 1));
   };
 
@@ -138,13 +138,6 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
         >
           🧀 Cheeses ({cs.randomCount} random{cs.fixed.length ? `, ${cs.fixed.length} fixed` : ''})
         </button>
-        <button
-          className={`btn btn-small${view === 'platter' ? ' btn-on' : ''}`}
-          aria-pressed={view === 'platter'}
-          onClick={() => setView((v) => (v === 'platter' ? 'clues' : 'platter'))}
-        >
-          🍽️ Platter prompts ({board.platterPrompts.length})
-        </button>
         <button className="btn btn-small btn-ghost" onClick={() => setBoard(resetValues(board))}>
           Reset values to 200, 400…
         </button>
@@ -182,13 +175,13 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
             {CHEESE_ORDER.map((id) => {
               const c = CHEESES[id];
               const on = cs.pool.includes(id);
-              // Aged Parmesan is never random (it can still be unticked if an imported file had it).
+              // Aged Parmesan and the Platter are never random (they can still be unticked if an imported file had them).
               const off = !canBeRandom(id) && !on;
               return (
                 <label
                   key={id}
                   className={`pool-chip${off ? ' pool-chip-off' : ''}`}
-                  title={off ? `${c.name} is never random: put it on a clue with the clue's cheese menu` : c.rule}
+                  title={off ? `${c.name} is never random: put it on a tile with the tile's cheese menu` : c.rule}
                 >
                   <input
                     type="checkbox"
@@ -218,75 +211,77 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
             </select>
           </label>
           <span className="hint">
-            Random cheeses land on different tiles each game. To always hide a cheese on a particular clue, pick it in that clue's
-            cheese menu below. Aged Parmesan is only placed that way, and players can see it.
+            Random cheeses land on different tiles each game. To always hide a cheese on a particular tile, pick it in that tile's
+            cheese menu below. Aged Parmesan is only placed that way, and players can see it. So is the Cheese Platter: pick it on a
+            tile, then write the survey question and its answers right in that tile.
           </span>
         </section>
       )}
 
-      {view === 'platter' ? (
-        <PlatterEditor board={board} setBoard={setBoard} />
-      ) : (
-        <div className="editor-scroll">
-          <div className="editor-grid" style={{ gridTemplateColumns: `repeat(${board.categories.length}, minmax(11em, 1fr))` }}>
-            {board.categories.map((cat, ci) => (
-              <div key={ci} className="editor-column">
-                <div className="editor-category">
-                  <input
-                    className={`text-input${isEmpty(cat.name) ? ' input-empty' : ''}`}
-                    value={cat.name}
-                    maxLength={80}
-                    placeholder={`Category ${ci + 1}`}
-                    aria-label={`Category ${ci + 1} name`}
-                    onChange={(e) => setBoard(setCategoryName(board, ci, e.target.value))}
-                  />
-                  <div className="editor-category-actions">
-                    <button className="btn btn-small btn-ghost" disabled={ci === 0} onClick={() => setBoard(moveCategory(board, ci, -1))} aria-label={`Move category ${ci + 1} left`}>
-                      ◀
-                    </button>
-                    <button
-                      className="btn btn-small btn-ghost"
-                      disabled={ci === board.categories.length - 1}
-                      onClick={() => setBoard(moveCategory(board, ci, 1))}
-                      aria-label={`Move category ${ci + 1} right`}
-                    >
-                      ▶
-                    </button>
-                    <button
-                      className="btn btn-small btn-ghost"
-                      disabled={board.categories.length <= MIN_CATEGORIES}
-                      onClick={() => removeColumn(ci)}
-                      aria-label={`Remove category ${ci + 1}`}
-                    >
-                      ✕
-                    </button>
-                  </div>
+      <div className="editor-scroll">
+        <div className="editor-grid" style={{ gridTemplateColumns: `repeat(${board.categories.length}, minmax(11em, 1fr))` }}>
+          {board.categories.map((cat, ci) => (
+            <div key={ci} className="editor-column">
+              <div className="editor-category">
+                <input
+                  className={`text-input${isEmpty(cat.name) ? ' input-empty' : ''}`}
+                  value={cat.name}
+                  maxLength={80}
+                  placeholder={`Category ${ci + 1}`}
+                  aria-label={`Category ${ci + 1} name`}
+                  onChange={(e) => setBoard(setCategoryName(board, ci, e.target.value))}
+                />
+                <div className="editor-category-actions">
+                  <button className="btn btn-small btn-ghost" disabled={ci === 0} onClick={() => setBoard(moveCategory(board, ci, -1))} aria-label={`Move category ${ci + 1} left`}>
+                    ◀
+                  </button>
+                  <button
+                    className="btn btn-small btn-ghost"
+                    disabled={ci === board.categories.length - 1}
+                    onClick={() => setBoard(moveCategory(board, ci, 1))}
+                    aria-label={`Move category ${ci + 1} right`}
+                  >
+                    ▶
+                  </button>
+                  <button
+                    className="btn btn-small btn-ghost"
+                    disabled={board.categories.length <= MIN_CATEGORIES}
+                    onClick={() => removeColumn(ci)}
+                    aria-label={`Remove category ${ci + 1}`}
+                  >
+                    ✕
+                  </button>
                 </div>
-  
-                {cat.clues.map((clue, ri) => {
-                  const label = `${cat.name.trim() || `Category ${ci + 1}`}, row ${ri + 1}`;
-                  return (
-                    <div key={ri} className="editor-cell">
-                      <label className="editor-value">
-                        <span className="sr-only">{label} value</span>
-                        <input
-                          className={`text-input${!(clue.value > 0) ? ' input-empty' : ''}`}
-                          type="number"
-                          min={1}
-                          step={100}
-                          value={clue.value > 0 ? clue.value : ''}
-                          onChange={(e) => setBoard(updateClue(board, ci, ri, { value: Math.max(0, Math.round(Number(e.target.value) || 0)) }))}
-                        />
-                      </label>
-                      <textarea
-                        className={`text-input editor-clue${isEmpty(clue.clue) ? ' input-empty' : ''}`}
-                        value={clue.clue}
-                        rows={3}
-                        maxLength={1000}
-                        placeholder="Clue"
-                        aria-label={`${label} clue`}
-                        onChange={(e) => setBoard(updateClue(board, ci, ri, { clue: e.target.value }))}
+              </div>
+
+              {cat.clues.map((clue, ri) => {
+                const label = `${cat.name.trim() || `Category ${ci + 1}`}, row ${ri + 1}`;
+                const platter = isPlatterTile(board, ci, ri);
+                return (
+                  <div key={ri} className="editor-cell">
+                    <label className="editor-value">
+                      <span className="sr-only">{label} value</span>
+                      <input
+                        className={`text-input${!(clue.value > 0) ? ' input-empty' : ''}`}
+                        type="number"
+                        min={1}
+                        step={100}
+                        value={clue.value > 0 ? clue.value : ''}
+                        onChange={(e) => setBoard(updateClue(board, ci, ri, { value: Math.max(0, Math.round(Number(e.target.value) || 0)) }))}
                       />
+                    </label>
+                    <textarea
+                      className={`text-input editor-clue${isEmpty(clue.clue) ? ' input-empty' : ''}`}
+                      value={clue.clue}
+                      rows={3}
+                      maxLength={1000}
+                      placeholder={platter ? 'Survey question, e.g. Name something you bring to a picnic' : 'Question'}
+                      aria-label={`${label} ${platter ? 'survey question' : 'question'}`}
+                      onChange={(e) => setBoard(updateClue(board, ci, ri, { clue: e.target.value }))}
+                    />
+                    {platter ? (
+                      <PlatterEditor board={board} setBoard={setBoard} categoryIndex={ci} clueIndex={ri} label={label} />
+                    ) : (
                       <input
                         className={`text-input editor-answer${isEmpty(clue.answer) ? ' input-empty' : ''}`}
                         value={clue.answer}
@@ -295,20 +290,20 @@ export function BoardEditor({ initial, isNew, onSave, onClose, onTestPlay }: Pro
                         aria-label={`${label} answer`}
                         onChange={(e) => setBoard(updateClue(board, ci, ri, { answer: e.target.value }))}
                       />
-                      <FixedCheese
-                        cheese={fixedCheeseAt(board, ci, ri)}
-                        editing={showCheeses}
-                        label={label}
-                        onChange={(cheese) => setBoard(setFixedCheese(board, ci, ri, cheese))}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+                    )}
+                    <FixedCheese
+                      cheese={fixedCheeseAt(board, ci, ri)}
+                      editing={showCheeses}
+                      label={label}
+                      onChange={(cheese) => setBoard(setFixedCheese(board, ci, ri, cheese))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
-      )}
+      </div>
     </div>
   );
 }

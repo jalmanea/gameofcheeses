@@ -92,7 +92,7 @@ export function CheeseWheel({ active, baseValue, dispatch, escButton }: Props) {
                 disabled={phase !== 'done'}
                 onClick={() => dispatch({ type: 'beginClue', at: Date.now() })}
               >
-                Show the clue <kbd>Space</kbd>
+                Show the question <kbd>Space</kbd>
               </button>
             )}
             {escButton}

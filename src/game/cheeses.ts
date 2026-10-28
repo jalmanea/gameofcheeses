@@ -1,6 +1,6 @@
 // The cheese catalogue (SPEC.md §4) and how cheeses are placed on a board.
 // Pure: randomness is passed in, so placement is testable and the reducer stays pure.
-import { usablePromptIndexes } from './platter';
+import { isUsablePrompt, tilePlatter } from './platter';
 import type { Board, CheeseId, TileState } from './types';
 
 export interface CheeseInfo {
@@ -19,7 +19,7 @@ export const CHEESES: Record<CheeseId, CheeseInfo> = {
     id: 'gouda',
     name: 'Golden Gouda',
     ability: 'Wager',
-    rule: 'The picker wagers up to their score (or the top clue value, if higher) and answers alone.',
+    rule: 'The picker wagers up to their score (or the top tile value, if higher) and answers alone.',
     emoji: '🪙',
     color: '#e8a317',
   },
@@ -35,7 +35,7 @@ export const CHEESES: Record<CheeseId, CheeseInfo> = {
     id: 'limburger',
     name: 'Limburger',
     ability: 'Stink bomb',
-    rule: "The picker can't answer: they hand the clue to another player, who answers alone.",
+    rule: "The picker can't answer: they hand the question to another player, who answers alone.",
     emoji: '💨',
     color: '#9bb24a',
   },
@@ -102,17 +102,24 @@ export const CHEESE_ORDER: CheeseId[] = [
   'gouda', 'swiss', 'limburger', 'brie', 'mozzarella', 'feta', 'parmesan', 'blue', 'wheel', 'platter',
 ];
 
-/** Aged Parmesan is never placed at random: the author puts it on a clue, and everyone can see it. */
+/**
+ * Aged Parmesan is never placed at random: the author puts it on a clue, and everyone can see it.
+ * Neither is the Cheese Platter: its survey is written into the tile itself.
+ */
 export function canBeRandom(id: CheeseId): boolean {
-  return id !== 'parmesan';
+  return id !== 'parmesan' && id !== 'platter';
 }
 
-/** Cheeses a board can put into a game: its random pool plus any fixed tiles. */
+/**
+ * Cheeses the host can switch on or off for a game: the board's random pool plus any fixed
+ * tiles. The Cheese Platter isn't one: its tile has a survey instead of a question and answer,
+ * so it is always played as a Platter.
+ */
 export function boardCheeses(board: Board): CheeseId[] {
   const s = board.cheeseSettings;
   const random = s.randomCount > 0 ? s.pool.filter(canBeRandom) : [];
   const used = new Set<CheeseId>([...random, ...s.fixed.map((f) => f.cheese)]);
-  return CHEESE_ORDER.filter((id) => used.has(id));
+  return CHEESE_ORDER.filter((id) => used.has(id) && id !== 'platter');
 }
 
 /** Fisher–Yates shuffle using the supplied random source (0 ≤ r < 1). */
@@ -131,47 +138,34 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * `active` (the host's choice for this game) are used. The same
  * cheese only repeats once every cheese in the pool has been used.
  *
- * Each Platter tile is given its own Platter prompt; once the prompts run out, no
- * more Platters are placed. Aged Parmesan tiles start at age 0.
+ * A Cheese Platter is always placed on its tile (whatever `active` says), as long as the
+ * tile has a playable survey. Aged Parmesan tiles start at age 0.
  */
 export function placeCheeses(board: Board, active: CheeseId[], random: () => number): TileState[][] {
   const allowed = (id: CheeseId) => active.includes(id);
   const tiles: TileState[][] = board.categories.map((c) => c.clues.map(() => ({ played: false })));
-  const prompts = shuffle(usablePromptIndexes(board), random);
-
-  const place = (tile: TileState, cheese: CheeseId): boolean => {
-    if (cheese === 'platter') {
-      const prompt = prompts.pop();
-      if (prompt === undefined) return false;
-      tile.platterPrompt = prompt;
-    }
-    if (cheese === 'parmesan') tile.agedTurns = 0;
-    tile.cheese = cheese;
-    return true;
-  };
 
   for (const f of board.cheeseSettings.fixed) {
     const tile = tiles[f.categoryIndex]?.[f.clueIndex];
-    if (tile && !tile.cheese && allowed(f.cheese)) place(tile, f.cheese);
+    if (!tile || tile.cheese) continue;
+    if (f.cheese === 'platter') {
+      const prompt = tilePlatter(board, f.categoryIndex, f.clueIndex);
+      if (!prompt || !isUsablePrompt(prompt)) continue;
+    } else if (!allowed(f.cheese)) {
+      continue;
+    }
+    if (f.cheese === 'parmesan') tile.agedTurns = 0;
+    tile.cheese = f.cheese;
   }
 
-  let pool = [...new Set(board.cheeseSettings.pool)].filter((c) => allowed(c) && canBeRandom(c));
+  const pool = [...new Set(board.cheeseSettings.pool)].filter((c) => allowed(c) && canBeRandom(c));
   const free = tiles.flatMap((col, ci) => col.flatMap((t, ri) => (t.cheese ? [] : [[ci, ri] as const])));
-  const count = Math.min(Math.max(0, Math.floor(board.cheeseSettings.randomCount)), free.length);
+  const count = pool.length ? Math.min(Math.max(0, Math.floor(board.cheeseSettings.randomCount)), free.length) : 0;
   const spots = shuffle(free, random).slice(0, count);
   let bag: CheeseId[] = [];
   for (const [ci, ri] of spots) {
-    let placed = false;
-    while (!placed && pool.length > 0) {
-      if (bag.length === 0) bag = shuffle(pool, random);
-      const cheese = bag.pop()!;
-      placed = place(tiles[ci][ri], cheese);
-      if (!placed) {
-        // Out of Platter prompts: no more Platters this game.
-        pool = pool.filter((c) => c !== cheese);
-        bag = bag.filter((c) => c !== cheese);
-      }
-    }
+    if (bag.length === 0) bag = shuffle(pool, random);
+    tiles[ci][ri].cheese = bag.pop()!;
   }
   return tiles;
 }

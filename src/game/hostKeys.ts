@@ -2,7 +2,7 @@
 // forwarded to the host window and handled the same way.
 import { randomWheelSegment } from './cheeses';
 import type { SessionAction } from './history';
-import { platterSlots } from './platter';
+import { platterSlots, tilePlatter } from './platter';
 import { escapeAction } from './reducer';
 import type { GameState } from './types';
 
@@ -80,7 +80,8 @@ export function hostKeyCommand(state: GameState, e: KeyPress, at: number, random
       if (!round) return null;
       if (key === 'enter') return { action: round.finished ? { type: 'noOne' } : { type: 'platterEnd' } };
       if (key === 'x') return { action: { type: 'platterStrike' } };
-      const answerIndex = number ? platterSlots(board.platterPrompts[round.promptIndex])[number - 1] : undefined;
+      const prompt = tilePlatter(board, active.categoryIndex, active.clueIndex);
+      const answerIndex = number && prompt ? platterSlots(prompt)[number - 1] : undefined;
       if (answerIndex !== undefined) return { action: { type: 'platterReveal', answerIndex } };
       return null;
     }

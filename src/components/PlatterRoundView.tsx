@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SessionAction } from '../game/history';
-import { hasPlatterStarted, PLATTER_STRIKES_OUT, platterPayout, platterSlots } from '../game/platter';
+import { hasPlatterStarted, PLATTER_STRIKES_OUT, platterPayout, platterSlots, tilePlatter } from '../game/platter';
 import type { ActiveTile, GameState, PlatterRound } from '../game/types';
 import { useView } from '../presenter/presenter';
 
@@ -14,7 +14,8 @@ interface Props {
 
 /** Cheese Platter: a survey board. Players answer in turn; the host flips matches or gives strikes. */
 export function PlatterRoundView({ state, active, round, dispatch, escButton }: Props) {
-  const prompt = state.board.platterPrompts[round.promptIndex];
+  // The reducer only starts a Platter round on a tile with a survey.
+  const prompt = tilePlatter(state.board, active.categoryIndex, active.clueIndex)!;
   const slots = platterSlots(prompt);
   const turn = state.players.find((p) => p.id === round.turnPlayerId);
   const strikes = turn ? (round.strikes[turn.id] ?? 0) : 0;

@@ -87,12 +87,12 @@ export function GameScreen({ state, canUndo, dispatch, onExit, onRematch, audien
         )}
         {state.active?.stage === 'handoff' && (
           <>
-            <kbd>1</kbd>–<kbd>{state.players.length}</kbd> who gets the clue ·{' '}
+            <kbd>1</kbd>–<kbd>{state.players.length}</kbd> who gets the question ·{' '}
           </>
         )}
         {state.active?.stage === 'spin' && (
           <>
-            <kbd>Space</kbd> {state.active.wheelSegment === null ? 'spin' : 'show the clue'} ·{' '}
+            <kbd>Space</kbd> {state.active.wheelSegment === null ? 'spin' : 'show the question'} ·{' '}
           </>
         )}
         {state.active?.stage === 'platter' && !state.active.platter?.finished && (

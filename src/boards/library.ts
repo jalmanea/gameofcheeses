@@ -1,6 +1,7 @@
 // The saved board library (localStorage for now; IndexedDB once image clues arrive).
 import type { Board } from '../game/types';
 import type { KeyValueStore } from '../game/persistence';
+import { migrateBoard } from './boardOps';
 import { SAMPLE_BOARD } from '../game/sampleBoard';
 
 export const LIBRARY_KEY = 'game-of-cheeses:boards';
@@ -27,7 +28,7 @@ export function loadLibrary(store: KeyValueStore | null): Board[] {
   if (raw === null) return [SAMPLE_BOARD];
   try {
     const file = JSON.parse(raw) as Partial<LibraryFile>;
-    if (file.version === LIBRARY_VERSION && Array.isArray(file.boards)) return file.boards;
+    if (file.version === LIBRARY_VERSION && Array.isArray(file.boards)) return file.boards.map(migrateBoard);
   } catch {
     // fall through
   }

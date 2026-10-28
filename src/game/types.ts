@@ -16,11 +16,22 @@ export type CheeseId =
   | 'feta'
   | 'platter';
 
+export interface PlatterAnswer {
+  text: string;
+  points: number;
+}
+
 export interface Clue {
   value: number;
+  /** The question shown to the players. */
   clue: string;
   answer: string;
   imageUrl?: string;
+  /**
+   * Cheese Platter tiles only: the survey answers, in any order.
+   * The clue is then the survey question, and `answer` isn't used.
+   */
+  platterAnswers?: PlatterAnswer[];
 }
 
 export interface Category {
@@ -28,9 +39,10 @@ export interface Category {
   clues: Clue[];
 }
 
+/** A survey: a Platter tile's question and answers. */
 export interface PlatterPrompt {
   prompt: string;
-  answers: { text: string; points: number }[];
+  answers: PlatterAnswer[];
 }
 
 export interface CheeseSettings {
@@ -44,7 +56,6 @@ export interface Board {
   id: string;
   title: string;
   categories: Category[];
-  platterPrompts: PlatterPrompt[];
   cheeseSettings: CheeseSettings;
 }
 
@@ -61,8 +72,6 @@ export interface TileState {
   cheese?: CheeseId;
   /** Aged Parmesan: how many turns it has gone unpicked. */
   agedTurns?: number;
-  /** Cheese Platter: which of the board's Platter prompts this tile uses. */
-  platterPrompt?: number;
 }
 
 /**
@@ -78,7 +87,6 @@ export type ClueStage = 'cheese' | 'wager' | 'handoff' | 'spin' | 'clue' | 'plat
 
 /** A Cheese Platter survey round in progress. */
 export interface PlatterRound {
-  promptIndex: number;
   /** Answers flipped so far, in order, with the player who found each. */
   found: { answerIndex: number; playerId: string }[];
   /** Strikes per player id; two strikes and a player is out of this round. */

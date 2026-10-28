@@ -1,6 +1,6 @@
 // Pure helpers for creating, resizing and checking boards. No React, no storage.
 import { canBeRandom } from '../game/cheeses';
-import { isUsablePrompt, MAX_PLATTER_ANSWERS, MIN_PLATTER_ANSWERS } from '../game/platter';
+import { blankPlatterAnswers, cluePlatter, isUsablePrompt, MAX_PLATTER_ANSWERS, MIN_PLATTER_ANSWERS } from '../game/platter';
 import type { Board, Category, CheeseId, CheeseSettings, Clue, PlatterPrompt } from '../game/types';
 
 export const MIN_CATEGORIES = 3;
@@ -34,7 +34,6 @@ export function createBlankBoard(id: string, categories = 6, rows = 5): Board {
     id,
     title: 'Untitled board',
     categories: Array.from({ length: categories }, () => blankCategory(rows)),
-    platterPrompts: [],
     cheeseSettings: { ...DEFAULT_CHEESE_SETTINGS },
   };
 }
@@ -101,10 +100,19 @@ export function fixedCheeseAt(board: Board, categoryIndex: number, clueIndex: nu
   return board.cheeseSettings.fixed.find((f) => f.categoryIndex === categoryIndex && f.clueIndex === clueIndex)?.cheese ?? null;
 }
 
-/** Sets (or with null, clears) the fixed cheese on one tile. */
+/**
+ * Sets (or with null, clears) the fixed cheese on one tile. Making a tile a Cheese Platter
+ * gives it survey answers to fill in; making it anything else removes them.
+ */
 export function setFixedCheese(board: Board, categoryIndex: number, clueIndex: number, cheese: CheeseId | null): Board {
   const others = board.cheeseSettings.fixed.filter((f) => !(f.categoryIndex === categoryIndex && f.clueIndex === clueIndex));
-  return withFixed(board, cheese ? [...others, { categoryIndex, clueIndex, cheese }] : others);
+  const next = withFixed(board, cheese ? [...others, { categoryIndex, clueIndex, cheese }] : others);
+  const clue = next.categories[categoryIndex]?.clues[clueIndex];
+  if (!clue) return next;
+  if (cheese === 'platter') {
+    return clue.platterAnswers ? next : updateClue(next, categoryIndex, clueIndex, { platterAnswers: blankPlatterAnswers() });
+  }
+  return clue.platterAnswers ? updateClue(next, categoryIndex, clueIndex, { platterAnswers: undefined }) : next;
 }
 
 export function setRandomCheeseCount(board: Board, count: number): Board {
@@ -124,60 +132,74 @@ export function setPlatterPotMultiplier(board: Board, multiplier: number): Board
   return { ...board, cheeseSettings: { ...board.cheeseSettings, platterPotMultiplier: multiplier } };
 }
 
-function withPrompts(board: Board, platterPrompts: PlatterPrompt[]): Board {
-  return { ...board, platterPrompts };
-}
+type PlatterAnswers = NonNullable<Clue['platterAnswers']>;
 
-/** A new Platter prompt with the minimum number of empty answers. */
-export function addPlatterPrompt(board: Board): Board {
-  const answers = Array.from({ length: MIN_PLATTER_ANSWERS }, () => ({ text: '', points: 0 }));
-  return withPrompts(board, [...board.platterPrompts, { prompt: '', answers }]);
-}
-
-export function removePlatterPrompt(board: Board, index: number): Board {
-  return withPrompts(board, board.platterPrompts.filter((_, i) => i !== index));
-}
-
-export function setPlatterQuestion(board: Board, index: number, prompt: string): Board {
-  return withPrompts(board, board.platterPrompts.map((p, i) => (i === index ? { ...p, prompt } : p)));
+/** Changes one Platter tile's survey answers (does nothing on a tile without a survey). */
+function withPlatterAnswers(
+  board: Board,
+  categoryIndex: number,
+  clueIndex: number,
+  change: (answers: PlatterAnswers) => PlatterAnswers,
+): Board {
+  const clue = board.categories[categoryIndex]?.clues[clueIndex];
+  if (!clue?.platterAnswers) return board;
+  const platterAnswers = change(clue.platterAnswers);
+  return platterAnswers === clue.platterAnswers ? board : updateClue(board, categoryIndex, clueIndex, { platterAnswers });
 }
 
 export function updatePlatterAnswer(
   board: Board,
-  index: number,
+  categoryIndex: number,
+  clueIndex: number,
   answerIndex: number,
-  patch: Partial<PlatterPrompt['answers'][number]>,
+  patch: Partial<PlatterAnswers[number]>,
 ): Board {
-  return withPrompts(
-    board,
-    board.platterPrompts.map((p, i) =>
-      i === index ? { ...p, answers: p.answers.map((a, j) => (j === answerIndex ? { ...a, ...patch } : a)) } : p,
-    ),
+  return withPlatterAnswers(board, categoryIndex, clueIndex, (answers) =>
+    answers.map((a, j) => (j === answerIndex ? { ...a, ...patch } : a)),
   );
 }
 
-export function addPlatterAnswer(board: Board, index: number): Board {
-  const prompt = board.platterPrompts[index];
-  if (!prompt || prompt.answers.length >= MAX_PLATTER_ANSWERS) return board;
-  return withPrompts(
-    board,
-    board.platterPrompts.map((p, i) => (i === index ? { ...p, answers: [...p.answers, { text: '', points: 0 }] } : p)),
+export function addPlatterAnswer(board: Board, categoryIndex: number, clueIndex: number): Board {
+  return withPlatterAnswers(board, categoryIndex, clueIndex, (answers) =>
+    answers.length >= MAX_PLATTER_ANSWERS ? answers : [...answers, { text: '', points: 0 }],
   );
 }
 
-export function removePlatterAnswer(board: Board, index: number, answerIndex: number): Board {
-  const prompt = board.platterPrompts[index];
-  if (!prompt || prompt.answers.length <= MIN_PLATTER_ANSWERS) return board;
-  return withPrompts(
-    board,
-    board.platterPrompts.map((p, i) => (i === index ? { ...p, answers: p.answers.filter((_, j) => j !== answerIndex) } : p)),
+export function removePlatterAnswer(board: Board, categoryIndex: number, clueIndex: number, answerIndex: number): Board {
+  return withPlatterAnswers(board, categoryIndex, clueIndex, (answers) =>
+    answers.length <= MIN_PLATTER_ANSWERS ? answers : answers.filter((_, j) => j !== answerIndex),
   );
 }
 
-/** Problems with one Platter prompt, as short phrases (empty if it's fine). */
+/**
+ * Brings a board saved by an older version up to date. Platter surveys used to live in a
+ * separate pool (`platterPrompts`) and were dealt out to Platter tiles at random; now each
+ * Platter tile holds its own. Fixed Platter tiles without a survey take the pool's prompts
+ * in order, and the Platter leaves the random pool.
+ */
+export function migrateBoard(board: Board & { platterPrompts?: PlatterPrompt[] }): Board {
+  const { platterPrompts, ...rest } = board;
+  let next: Board = rest;
+  const pool = (platterPrompts ?? []).filter(isUsablePrompt);
+  for (const f of next.cheeseSettings.fixed) {
+    if (f.cheese !== 'platter') continue;
+    const clue = next.categories[f.categoryIndex]?.clues[f.clueIndex];
+    if (!clue || clue.platterAnswers) continue;
+    const prompt = pool.shift();
+    next = updateClue(
+      next,
+      f.categoryIndex,
+      f.clueIndex,
+      prompt ? { clue: prompt.prompt, answer: '', platterAnswers: prompt.answers } : { platterAnswers: blankPlatterAnswers() },
+    );
+  }
+  if (next.cheeseSettings.pool.includes('platter')) next = toggleCheeseInPool(next, 'platter', false);
+  return next;
+}
+
+/** Problems with a Platter tile's survey answers, as short phrases (empty if they're fine). Its question is checked like any other. */
 export function platterPromptProblems(p: PlatterPrompt): string[] {
   const problems: string[] = [];
-  if (!p.prompt.trim()) problems.push('no question');
   const n = p.answers.length;
   if (n < MIN_PLATTER_ANSWERS || n > MAX_PLATTER_ANSWERS) {
     problems.push(`needs ${MIN_PLATTER_ANSWERS}–${MAX_PLATTER_ANSWERS} answers`);
@@ -228,8 +250,12 @@ export type BoardWarning =
   | { kind: 'emptyAnswer'; categoryIndex: number; clueIndex: number }
   | { kind: 'badValue'; categoryIndex: number; clueIndex: number }
   | { kind: 'emptyCheesePool' }
-  | { kind: 'badPlatterPrompt'; promptIndex: number }
-  | { kind: 'tooFewPlatterPrompts' };
+  | { kind: 'badPlatter'; categoryIndex: number; clueIndex: number };
+
+/** True if this tile is a Cheese Platter: survey answers replace its single answer. */
+export function isPlatterTile(board: Board, categoryIndex: number, clueIndex: number): boolean {
+  return fixedCheeseAt(board, categoryIndex, clueIndex) === 'platter';
+}
 
 /** Problems worth flagging before play. A board with warnings can still be played. */
 export function validateBoard(board: Board): BoardWarning[] {
@@ -239,7 +265,12 @@ export function validateBoard(board: Board): BoardWarning[] {
     if (!c.name.trim()) warnings.push({ kind: 'emptyCategory', categoryIndex: ci });
     c.clues.forEach((clue, ri) => {
       if (!clue.clue.trim() && !clue.imageUrl) warnings.push({ kind: 'emptyClue', categoryIndex: ci, clueIndex: ri });
-      if (!clue.answer.trim()) warnings.push({ kind: 'emptyAnswer', categoryIndex: ci, clueIndex: ri });
+      if (isPlatterTile(board, ci, ri)) {
+        const prompt = cluePlatter(clue);
+        if (!prompt || platterPromptProblems(prompt).length) warnings.push({ kind: 'badPlatter', categoryIndex: ci, clueIndex: ri });
+      } else if (!clue.answer.trim()) {
+        warnings.push({ kind: 'emptyAnswer', categoryIndex: ci, clueIndex: ri });
+      }
       if (!Number.isFinite(clue.value) || clue.value <= 0) {
         warnings.push({ kind: 'badValue', categoryIndex: ci, clueIndex: ri });
       }
@@ -247,21 +278,10 @@ export function validateBoard(board: Board): BoardWarning[] {
   });
   const cs = board.cheeseSettings;
   if (cs.randomCount > 0 && !cs.pool.some(canBeRandom)) warnings.push({ kind: 'emptyCheesePool' });
-
-  board.platterPrompts.forEach((p, i) => {
-    if (platterPromptProblems(p).length) warnings.push({ kind: 'badPlatterPrompt', promptIndex: i });
-  });
-  // Each Platter needs its own prompt; Platters beyond the prompts are left off the board.
-  const prompts = board.platterPrompts.filter(isUsablePrompt).length;
-  const fixedPlatters = cs.fixed.filter((f) => f.cheese === 'platter').length;
-  const randomPlatters = cs.randomCount > 0 && cs.pool.includes('platter');
-  if (fixedPlatters > prompts || (randomPlatters && prompts <= fixedPlatters)) {
-    warnings.push({ kind: 'tooFewPlatterPrompts' });
-  }
   return warnings;
 }
 
-/** One short line per kind of problem, e.g. "4 clues are empty". */
+/** One short line per kind of problem, e.g. "4 questions are empty". */
 export function summarizeWarnings(warnings: BoardWarning[]): string[] {
   const count = (kind: BoardWarning['kind']) => warnings.filter((w) => w.kind === kind).length;
   const lines: string[] = [];
@@ -270,14 +290,13 @@ export function summarizeWarnings(warnings: BoardWarning[]): string[] {
   const cats = count('emptyCategory');
   if (cats) lines.push(`${plural(cats, 'category has', 'categories have')} no name`);
   const clues = count('emptyClue');
-  if (clues) lines.push(`${plural(clues, 'clue is', 'clues are')} empty`);
+  if (clues) lines.push(`${plural(clues, 'question is', 'questions are')} empty`);
   const answers = count('emptyAnswer');
   if (answers) lines.push(`${plural(answers, 'answer is', 'answers are')} empty`);
   const values = count('badValue');
   if (values) lines.push(`${plural(values, 'value is', 'values are')} not a positive number`);
   if (count('emptyCheesePool')) lines.push('Random cheeses are on, but no cheeses are picked for the pool');
-  const prompts = count('badPlatterPrompt');
-  if (prompts) lines.push(`${plural(prompts, 'Platter prompt needs', 'Platter prompts need')} fixing`);
-  if (count('tooFewPlatterPrompts')) lines.push('Not enough Platter prompts for the Cheese Platters');
+  const platters = count('badPlatter');
+  if (platters) lines.push(`${plural(platters, 'Cheese Platter has', 'Cheese Platters have')} incomplete survey answers`);
   return lines;
 }

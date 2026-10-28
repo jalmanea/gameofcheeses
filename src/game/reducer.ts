@@ -13,6 +13,7 @@ import {
   revealPlatterAnswer,
   startPlatter,
   strikePlatter,
+  tilePlatter,
 } from './platter';
 import { pauseTimer, resumeTimer, startTimer, timeLeft } from './timer';
 import type { ActiveTile, Board, GameAction, GameSettings, GameState, Player, PlayerInput } from './types';
@@ -234,13 +235,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (active.cheese === 'limburger') return { ...state, active: { ...active, stage: 'handoff' } };
       if (active.cheese === 'wheel') return { ...state, active: { ...active, stage: 'spin' } };
       if (active.cheese === 'platter') {
-        const promptIndex = state.tiles[active.categoryIndex][active.clueIndex].platterPrompt;
-        const prompt = promptIndex === undefined ? undefined : state.board.platterPrompts[promptIndex];
-        // Placement always gives a Platter a prompt; without one, play it as a normal clue.
-        if (promptIndex === undefined || !prompt || platterSlots(prompt).length === 0) {
+        const prompt = tilePlatter(state.board, active.categoryIndex, active.clueIndex);
+        // Placement only puts a Platter on a tile with survey answers; without them, play it as a normal clue.
+        if (!prompt || platterSlots(prompt).length === 0) {
           return startClue(state, active, action.at, { value: clueValue(state, active) });
         }
-        return { ...state, active: { ...active, stage: 'platter', platter: startPlatter(promptIndex, active.pickerId) } };
+        return { ...state, active: { ...active, stage: 'platter', platter: startPlatter(active.pickerId) } };
       }
       return startClue(state, active, action.at);
     }
@@ -263,8 +263,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'platterReveal': {
       const round = active?.platter;
       if (!active || active.stage !== 'platter' || !round || round.finished || !round.turnPlayerId) return state;
-      const prompt = state.board.platterPrompts[round.promptIndex];
-      if (!platterSlots(prompt).includes(action.answerIndex)) return state;
+      const prompt = tilePlatter(state.board, active.categoryIndex, active.clueIndex);
+      if (!prompt || !platterSlots(prompt).includes(action.answerIndex)) return state;
       if (round.found.some((f) => f.answerIndex === action.answerIndex)) return state;
       const payout = platterPayout(prompt.answers[action.answerIndex].points, active.value);
       return {

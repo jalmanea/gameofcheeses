@@ -1,6 +1,7 @@
 // JSON import/export for sharing boards. Imports are untrusted input, so they are
 // checked field by field and rebuilt from scratch rather than trusted as-is.
-import type { Board, CheeseId, Clue, PlatterPrompt } from '../game/types';
+import type { Board, CheeseId, Clue, PlatterAnswer, PlatterPrompt } from '../game/types';
+import { MAX_PLATTER_ANSWERS } from '../game/platter';
 import {
   DEFAULT_CHEESE_SETTINGS,
   MAX_CATEGORIES,
@@ -8,6 +9,7 @@ import {
   MAX_TITLE_LENGTH,
   MIN_CATEGORIES,
   MIN_ROWS,
+  migrateBoard,
 } from './boardOps';
 
 export const BOARD_FILE_FORMAT = 'game-of-cheeses/board';
@@ -56,29 +58,31 @@ function text(v: unknown, where: string, max = MAX_TEXT): string {
 }
 
 function parseClue(v: unknown, where: string): Clue {
-  if (!isObject(v)) fail(`${where} is not a clue`);
+  if (!isObject(v)) fail(`${where} is not a question`);
   const value = v.value;
   if (typeof value !== 'number' || !Number.isFinite(value)) fail(`${where} needs a numeric value`);
   const clue: Clue = { value: Math.round(value), clue: text(v.clue, `${where} clue`), answer: text(v.answer, `${where} answer`) };
   const imageUrl = text(v.imageUrl, `${where} image`);
   if (imageUrl) clue.imageUrl = imageUrl;
+  if (v.platterAnswers !== undefined) clue.platterAnswers = parsePlatterAnswers(v.platterAnswers, `${where} survey`);
   return clue;
 }
 
+function parsePlatterAnswers(v: unknown, where: string): PlatterAnswer[] {
+  if (!Array.isArray(v)) fail(`${where} answers must be a list`);
+  return v.slice(0, MAX_PLATTER_ANSWERS).map((a, j) => {
+    if (!isObject(a) || typeof a.points !== 'number' || !Number.isFinite(a.points)) fail(`${where}, answer ${j + 1} is malformed`);
+    return { text: text(a.text, `${where}, answer ${j + 1}`), points: a.points };
+  });
+}
+
+/** Older board files kept Platter surveys in a separate pool; `migrateBoard` moves them onto the tiles. */
 function parsePlatterPrompts(v: unknown): PlatterPrompt[] {
   if (v === undefined) return [];
   if (!Array.isArray(v)) fail('platterPrompts must be a list');
   return v.map((p, i) => {
-    if (!isObject(p) || !Array.isArray(p.answers)) fail(`Platter prompt ${i + 1} is malformed`);
-    return {
-      prompt: text(p.prompt, `Platter prompt ${i + 1}`),
-      answers: p.answers.map((a, j) => {
-        if (!isObject(a) || typeof a.points !== 'number' || !Number.isFinite(a.points)) {
-          fail(`Platter prompt ${i + 1}, answer ${j + 1} is malformed`);
-        }
-        return { text: text(a.text, `Platter answer ${j + 1}`), points: a.points };
-      }),
-    };
+    if (!isObject(p)) fail(`Platter prompt ${i + 1} is malformed`);
+    return { prompt: text(p.prompt, `Platter prompt ${i + 1}`), answers: parsePlatterAnswers(p.answers, `Platter prompt ${i + 1}`) };
   });
 }
 
@@ -138,22 +142,22 @@ export function importBoard(json: string, newId: string): ImportResult {
       if (!isObject(c) || !Array.isArray(c.clues)) fail(`Category ${ci + 1} is malformed.`);
       return {
         name: text(c.name, `Category ${ci + 1} name`, 80),
-        clues: c.clues.map((clue, ri) => parseClue(clue, `Category ${ci + 1}, clue ${ri + 1}`)),
+        clues: c.clues.map((clue, ri) => parseClue(clue, `Category ${ci + 1}, question ${ri + 1}`)),
       };
     });
     const rows = categories[0].clues.length;
-    if (rows < MIN_ROWS || rows > MAX_ROWS) fail(`A board needs ${MIN_ROWS}–${MAX_ROWS} clues per category.`);
-    if (categories.some((c) => c.clues.length !== rows)) fail('Every category needs the same number of clues.');
+    if (rows < MIN_ROWS || rows > MAX_ROWS) fail(`A board needs ${MIN_ROWS}–${MAX_ROWS} questions per category.`);
+    if (categories.some((c) => c.clues.length !== rows)) fail('Every category needs the same number of questions.');
 
     return {
       ok: true,
-      board: {
+      board: migrateBoard({
         id: newId,
         title: text(data.title, 'Title', MAX_TITLE_LENGTH).trim() || 'Imported board',
         categories,
         platterPrompts: parsePlatterPrompts(data.platterPrompts),
         cheeseSettings: parseCheeseSettings(data.cheeseSettings, categories.length, rows),
-      },
+      }),
     };
   } catch (e) {
     if (e instanceof ImportError) return { ok: false, error: e.message };

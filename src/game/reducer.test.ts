@@ -330,7 +330,11 @@ describe('game end', () => {
     let s = newGame();
     SAMPLE_BOARD.categories.forEach((cat, ci) =>
       cat.clues.forEach((_, ri) => {
-        s = run(s, { type: 'selectTile', categoryIndex: ci, clueIndex: ri, at: 0 }, { type: 'revealAnswer', at: 0 }, { type: 'noOne' });
+        s = run(s, { type: 'selectTile', categoryIndex: ci, clueIndex: ri, at: 0 });
+        // Its Cheese Platter is always played, even with no cheeses switched on.
+        if (s.active?.cheese === 'platter') s = run(s, { type: 'dismissCheese', at: 0 }, { type: 'platterEnd' });
+        else s = run(s, { type: 'revealAnswer', at: 0 });
+        s = run(s, { type: 'noOne' });
       }),
     );
     expect(s.phase).toBe('results');

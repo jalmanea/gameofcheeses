@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { blueValue, parmesanValue, placeCheeses, randomWheelSegment, WHEEL_SEGMENTS } from './cheeses';
 import { createSession, sessionReducer } from './history';
-import { platterSlots } from './platter';
+import { cluePlatter, platterSlots } from './platter';
 import { canCancel, createGame, escapeAction, gameReducer, stakeValue } from './reducer';
 import { SAMPLE_BOARD } from './sampleBoard';
 import type { Board, CheeseId, GameAction, GameState } from './types';
@@ -24,12 +24,15 @@ function seeded(seed: number): () => number {
   };
 }
 
-const PICNIC = SAMPLE_BOARD.platterPrompts[1];
+const PICNIC = cluePlatter(SAMPLE_BOARD.categories[5].clues[3])!;
 
-function withCheeses(settings: Partial<Board['cheeseSettings']>, platterPrompts = [PICNIC]): Board {
+/** The sample board with only these cheese settings, and the picnic survey on Geography 200 (tile 0,0). */
+function withCheeses(settings: Partial<Board['cheeseSettings']>, survey: Board['categories'][number]['clues'][number]['platterAnswers'] = PICNIC.answers): Board {
+  const categories = structuredClone(SAMPLE_BOARD.categories);
+  categories[0].clues[0] = { ...categories[0].clues[0], clue: PICNIC.prompt, platterAnswers: survey };
   return {
     ...SAMPLE_BOARD,
-    platterPrompts,
+    categories,
     cheeseSettings: { ...SAMPLE_BOARD.cheeseSettings, randomCount: 0, pool: [], fixed: [], ...settings },
   };
 }
@@ -165,13 +168,14 @@ describe('Cheese Platter (survey)', () => {
   const strike = { type: 'platterStrike' } as const;
   const opened = () => run(gameWith('platter'), { type: 'setControl', playerId: 'p2' }, pick(), dismiss());
 
-  it('gives every Platter its own prompt, and places no more Platters than there are prompts', () => {
-    const board = withCheeses({ randomCount: 10, pool: ['platter'] }, SAMPLE_BOARD.platterPrompts);
-    const platters = placeCheeses(board, ['platter'], seeded(2)).flat().filter((t) => t.cheese === 'platter');
-    expect(platters).toHaveLength(3);
-    expect(new Set(platters.map((t) => t.platterPrompt)).size).toBe(3);
-    const none = withCheeses({ fixed: [{ categoryIndex: 0, clueIndex: 0, cheese: 'platter' }] }, []);
-    expect(placeCheeses(none, ['platter'], seeded(2))[0][0].cheese).toBeUndefined();
+  it('is placed only on its own tile, always, and only with a playable survey', () => {
+    const fixed = [{ categoryIndex: 0, clueIndex: 0, cheese: 'platter' as const }];
+    // Never random, even if an old board has it in the pool; never switched off by the host.
+    const random = withCheeses({ randomCount: 10, pool: ['platter'] });
+    expect(placeCheeses(random, ['platter'], seeded(2)).flat().filter((t) => t.cheese === 'platter')).toHaveLength(0);
+    expect(placeCheeses(withCheeses({ fixed }), [], seeded(2))[0][0].cheese).toBe('platter');
+    const blank = withCheeses({ fixed }, [{ text: '', points: 0 }]);
+    expect(placeCheeses(blank, ['platter'], seeded(2))[0][0].cheese).toBeUndefined();
   });
 
   it('starts a survey round with the picker, for a pot of twice the tile value', () => {

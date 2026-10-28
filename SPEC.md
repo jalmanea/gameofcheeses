@@ -19,7 +19,7 @@ reads the clues and judges the answers, and users build their own boards.
 | Screen | Purpose |
 |---|---|
 | Home / Library | List saved boards: play, edit, duplicate, delete, import/export JSON |
-| Board Editor | Edit categories, clues, answers, values, Platter prompts and cheese settings |
+| Board Editor | Edit categories, questions, answers, values, Platter surveys and cheese settings |
 | Game Setup | Choose a board, enter player names and colors, toggle which cheeses are active |
 | Cheese Guide | Every cheese and its rule, so players can learn them |
 | Board | Cheese-themed category × value grid; used tiles greyed out |
@@ -60,11 +60,11 @@ assign a cheese to a specific tile. The host can switch individual cheeses off p
 
 ### Cheese Platter (survey round)
 
-- **Content**: each board has a pool of **Platter prompts**, kept separate from the tile clues
-  because cheeses are placed at random. Each prompt has a question ("Name something
-  you bring to a picnic") and 4–8 answers with popularity scores (usually summing to about 100).
-- **Trigger**: when a Platter tile is revealed, it uses an unused prompt from the pool. Random
-  Platter placement is limited by the number of prompts in the pool.
+- **Content**: the Platter is never random. The author puts it on a tile, and that tile holds a
+  survey instead of a question and answer: the survey question ("Name something you bring to a
+  picnic") and 4–8 answers with popularity scores (usually summing to about 100).
+- **Trigger**: when the Platter tile is revealed, its survey round starts. It is always played
+  (the host can't switch it off), unless its survey isn't filled in.
 - **Payout**: each answer pays `popularity / 100 × pot`, where `pot = 2 × tile value`
   (the multiplier is configurable per board).
 - **Round-robin**: starting with the picker, each active player gives one answer in turn.
@@ -77,8 +77,8 @@ assign a cheese to a specific tile. The host can switch individual cheeses off p
 - An inline grid that mirrors the board: each cell holds clue, answer and value. The board size is
   configurable (3–8 categories × 3–6 rows); values default to 200–1000.
 - Cheese settings: number of random cheeses, the allowed pool, and optional fixed tile assignments.
-- An editor for the Platter prompt pool.
-- Validation warnings (empty clues or answers, fewer Platter prompts than Platter cheeses).
+- A Platter tile's survey answers are edited inside its cell.
+- Validation warnings (empty questions or answers, incomplete Platter surveys).
 - JSON import/export for sharing; optional image per clue; a test-play button.
 - Storage: `localStorage`, moving to IndexedDB once image clues are added.
 
@@ -93,7 +93,6 @@ interface Board {
   id: string;
   title: string;
   categories: { name: string; clues: Clue[] }[];
-  platterPrompts: PlatterPrompt[];
   cheeseSettings: {
     randomCount: number;
     pool: CheeseId[];
@@ -102,8 +101,8 @@ interface Board {
   };
 }
 
-interface Clue { value: number; clue: string; answer: string; imageUrl?: string }
-interface PlatterPrompt { prompt: string; answers: { text: string; points: number }[] }
+// On a Platter tile, `clue` is the survey question and platterAnswers replaces `answer`.
+interface Clue { value: number; clue: string; answer: string; imageUrl?: string; platterAnswers?: { text: string; points: number }[] }
 
 interface Player { id: string; name: string; color: string; score: number }
 
