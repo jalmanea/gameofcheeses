@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { CHEESES } from '../game/cheeses';
 import type { SessionAction } from '../game/history';
-import { escapeAction, hasAnswered, maxWager, stakeValue } from '../game/reducer';
+import { escapeAction, hasAnswered, maxWager, stakeValue, wrongCosts } from '../game/reducer';
 import type { ActiveTile, GameState, Player } from '../game/types';
 import { useNow } from '../useNow';
 import { useView } from '../presenter/presenter';
@@ -179,8 +179,10 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
   // Hidden from the players while someone answers, so buzzing early buys no reading time.
   const questionHidden = active.buzzed && !active.answerRevealed;
   const correctNames = state.players.filter((p) => active.correctPlayerIds.includes(p.id)).map((p) => p.name);
-  // Clocks are paused while a player is selected, so this is the value they're playing for.
-  const stake = stakeValue(active, Date.now());
+  // Buzzing in, the clocks pause while a player answers; taking turns, Blue cheese keeps decaying.
+  const now = useNow(!!active.decay && active.decay.runningSince !== null);
+  const stake = stakeValue(active, now);
+  const whoAnswers = selected && (solo ? `${selected.name} answers alone` : active.turns ? `${selected.name}'s turn` : `${selected.name} answers`);
   const view = useView();
 
   return (
@@ -232,7 +234,7 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
           <div className="judging">
             <span className="judging-label">
               <span className="control-dot" style={{ background: selected.color }} />
-              {selected.name} {solo ? 'answers alone' : 'answers'}
+              {whoAnswers}
             </span>
           </div>
         )
@@ -242,14 +244,14 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
             <>
               <span className="judging-label">
                 <span className="control-dot" style={{ background: selected.color }} />
-                {selected.name} {solo ? 'answers alone' : 'answers'}:
+                {whoAnswers}:
               </span>
               <button className="btn btn-correct" onClick={() => dispatch({ type: 'markCorrect', at: Date.now() })}>
                 ✓ Correct +{stake}
                 {active.cheese === 'feta' ? ' + steal' : ''} <kbd>C</kbd>
               </button>
               <button className="btn btn-wrong" onClick={() => dispatch({ type: 'markWrong', at: Date.now() })}>
-                ✗ Wrong {active.cheese === 'swiss' ? '(no penalty)' : `−${stake}`} <kbd>W</kbd>
+                ✗ Wrong {wrongCosts(active) ? `−${stake}` : '(no penalty)'} <kbd>W</kbd>
               </button>
               {escButton}
             </>
@@ -268,7 +270,7 @@ function CluePlay({ state, active, dispatch, escButton }: Props & { escButton: R
                       : 'Everyone has answered.'
                     : 'Click a player or press their number to judge.'}
                 </span>
-              ) : (
+              ) : active.turns ? null : (
                 <button className="btn btn-primary" onClick={() => dispatch({ type: 'buzz', at: Date.now() })}>
                   Buzz! <kbd>Space</kbd>
                 </button>

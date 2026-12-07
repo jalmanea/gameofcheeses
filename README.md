@@ -40,6 +40,20 @@ Categories, values, questions, answers and the first picture of each question co
 load from the web during play); answers phrased Jeopardy!-style ("What is Paris?") become plain
 answers ("Paris"), and boards bigger than 8 × 6 are trimmed.
 
+## Play styles
+
+Chosen at game setup:
+
+- **Buzz in** (the default): everyone can buzz in; a wrong answer loses the question's value, and
+  whoever answers right picks the next tile.
+- **Take turns**: the team that picks a tile answers it first. If they get it wrong, the next team
+  has a go, and so on round the table. Wrong answers cost nothing. When the tile closes, the next
+  pick goes to the next team in order, whoever answered (with two teams, they simply alternate).
+  There's no buzzing: `C` / `W` judge whoever's turn it is, and the timer starts afresh for each
+  team. Cheeses still apply: a Gouda wager can still be lost, Limburger's chosen team answers alone,
+  and Brie lets every team have a go, each scoring if right. Swiss does nothing here, so it's left
+  out, and so are phone buzzers.
+
 ## Cheeses
 
 Some tiles hide a cheese with a special rule. When one is picked, a Cheese Reveal card shows

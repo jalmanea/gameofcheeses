@@ -74,6 +74,31 @@ function someoneCanAnswer(active: ActiveTile, players: Player[]): boolean {
   return players.some((p) => !hasAnswered(active, p.id));
 }
 
+/** The player after this one in seat order, wrapping around. */
+export function nextPlayerId(players: Player[], playerId: string): string {
+  const i = players.findIndex((p) => p.id === playerId);
+  return players[(i + 1) % players.length].id;
+}
+
+/**
+ * Taking turns: who answers next. The picker first, then the others in seat order from the
+ * picker, skipping anyone who has already answered. Null once everyone has had a go.
+ */
+export function nextAnswererId(active: ActiveTile, players: Player[]): string | null {
+  const start = Math.max(0, players.findIndex((p) => p.id === active.pickerId));
+  for (let k = 0; k < players.length; k++) {
+    const p = players[(start + k) % players.length];
+    if (!hasAnswered(active, p.id)) return p.id;
+  }
+  return null;
+}
+
+/** Whether a wrong answer costs the clue's value. Never when taking turns, except a Gouda wager; never on Swiss. */
+export function wrongCosts(active: ActiveTile): boolean {
+  if (active.cheese === 'swiss') return false;
+  return !active.turns || active.cheese === 'gouda';
+}
+
 /** Backing out to the board is only allowed before the answer is shown or anyone has answered. */
 export function canCancel(active: ActiveTile): boolean {
   if (active.platter && hasPlatterStarted(active.platter)) return false;
@@ -110,10 +135,12 @@ export function escapeAction(active: ActiveTile, at: number): { label: string; a
   if (active.stage !== 'clue') return canCancel(active) ? cancel : null;
   const unselect = { type: 'selectPlayer', playerId: null, at } as const;
   if (active.answerRevealed) {
-    if (active.selectedPlayerId && !active.soloPlayerId) return { label: 'unselect', action: unselect };
+    if (active.selectedPlayerId && !active.soloPlayerId && !active.turns) return { label: 'unselect', action: unselect };
     return canFinish(active) ? finish : null;
   }
-  if ((active.selectedPlayerId || active.buzzed) && !active.soloPlayerId) return { label: 'cancel buzz', action: unselect };
+  if ((active.selectedPlayerId || active.buzzed) && !active.soloPlayerId && !active.turns) {
+    return { label: 'cancel buzz', action: unselect };
+  }
   if (active.correctPlayerIds.length > 0) return finish;
   return canCancel(active) ? cancel : null;
 }
@@ -146,7 +173,8 @@ export function fetaSteal(players: Player[], answererId: string): Player[] {
 
 /**
  * Closes the active tile and moves to Results if it was the last one. Every Aged
- * Parmesan still on the board gets a turn older.
+ * Parmesan still on the board gets a turn older. Taking turns, the pick passes to the
+ * player after the picker, whoever answered.
  */
 function closeActiveTile(state: GameState): GameState {
   const active = state.active;
@@ -158,13 +186,16 @@ function closeActiveTile(state: GameState): GameState {
       return t;
     }),
   );
-  const next: GameState = { ...state, tiles, active: null, phase: 'board' };
+  const controlPlayerId = active.turns ? nextPlayerId(state.players, active.pickerId) : state.controlPlayerId;
+  const next: GameState = { ...state, tiles, controlPlayerId, active: null, phase: 'board' };
   return allTilesPlayed(next) ? { ...next, phase: 'results' } : next;
 }
 
 /** Puts the clue into play and starts its timer (and Blue cheese's decay). */
 function startClue(state: GameState, active: ActiveTile, at: number, patch: Partial<ActiveTile> = {}): GameState {
   const secs = state.settings.timerSeconds;
+  // Taking turns, the picker answers first (Gouda and Limburger set their own answerer).
+  if (active.turns && !patch.soloPlayerId) patch = { ...patch, selectedPlayerId: active.pickerId };
   return {
     ...state,
     active: {
@@ -175,6 +206,17 @@ function startClue(state: GameState, active: ActiveTile, at: number, patch: Part
       decay: active.cheese === 'blue' ? startTimer(BLUE_DECAY_MS / 1000, at) : null,
     },
   };
+}
+
+/**
+ * Taking turns: the question goes to the next player in line with a fresh timer (Blue cheese
+ * keeps decaying), or, once everyone has answered, the clocks stop.
+ */
+function passTurn(state: GameState, active: ActiveTile, at: number): ActiveTile {
+  const nextId = nextAnswererId(active, state.players);
+  if (!nextId) return { ...active, selectedPlayerId: null, ...pauseClocks(active, at) };
+  const secs = state.settings.timerSeconds;
+  return { ...active, selectedPlayerId: nextId, timer: secs && !active.answerRevealed ? startTimer(secs, at) : active.timer };
 }
 
 /** Stops the clue's clocks: the timer and Blue cheese's decay. */
@@ -223,6 +265,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         decay: null,
         wheelSegment: null,
         platter: null,
+        ...(state.settings.playStyle === 'turns' ? { turns: true } : {}),
       };
       const next: GameState = { ...state, phase: 'clue', active: opened };
       // A cheese tile shows its Cheese Reveal splash first.
@@ -314,12 +357,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'buzz': {
       if (!active || active.stage !== 'clue' || active.answerRevealed || active.buzzed) return state;
-      if (active.soloPlayerId || !someoneCanAnswer(active, state.players)) return state;
+      if (active.soloPlayerId || active.turns || !someoneCanAnswer(active, state.players)) return state;
       return { ...state, active: { ...active, buzzed: true, ...pauseClocks(active, action.at) } };
     }
 
     case 'selectPlayer': {
-      if (!active || active.stage !== 'clue' || active.soloPlayerId) return state;
+      // Taking turns, the order decides who answers.
+      if (!active || active.stage !== 'clue' || active.soloPlayerId || active.turns) return state;
 
       if (action.playerId === null) {
         // Back to the open question: clears the selection and any buzz (e.g. a false alarm).
@@ -354,6 +398,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           selectedPlayerId: null,
           buzzed: false,
         };
+        // Taking turns, the next player in line answers too; the pick passes on as usual.
+        if (active.turns) return { ...state, players, active: passTurn(state, updated, action.at) };
         return {
           ...state,
           players,
@@ -367,7 +413,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'markWrong': {
       const playerId = active?.selectedPlayerId;
       if (!active || active.stage !== 'clue' || !playerId) return state;
-      const penalty = active.cheese === 'swiss' ? 0 : stakeValue(active, action.at); // Swiss: holes, no penalty
+      const penalty = wrongCosts(active) ? stakeValue(active, action.at) : 0;
       const updated: ActiveTile = {
         ...active,
         selectedPlayerId: null,
@@ -375,6 +421,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         // The question comes back for anyone else who can still answer.
         buzzed: false,
       };
+      if (active.turns && !active.soloPlayerId) {
+        return {
+          ...state,
+          players: penalty ? addScore(state.players, playerId, -penalty) : state.players,
+          active: passTurn(state, updated, action.at),
+        };
+      }
       // The others get whatever time was left; if nobody can answer, the clocks stay stopped.
       const clocks = someoneCanAnswer(updated, state.players) ? resumeClocks(active, action.at) : pauseClocks(active, action.at);
       return {

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/reducer';
 import { boardCheeses, CHEESES } from '../game/cheeses';
 import { DEFAULT_TIMER_SECONDS, TIMER_CHOICES } from '../game/timer';
-import type { Board, GameSettings, PlayerInput } from '../game/types';
+import type { Board, GameSettings, PlayerInput, PlayStyle } from '../game/types';
 import { CheeseArt, CheeseWedge } from '../art/CheeseArt';
 
 export const PLAYER_COLORS = [
@@ -40,8 +40,12 @@ export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzze
     initialSettings ? initialSettings.timerSeconds : DEFAULT_TIMER_SECONDS,
   );
 
-  const available = boardCheeses(board);
-  const [cheeses, setCheeses] = useState(available);
+  const [playStyle, setPlayStyle] = useState<PlayStyle>(initialSettings?.playStyle ?? 'buzz');
+  const turns = playStyle === 'turns';
+  // Swiss only waives the penalty for a wrong answer, and taking turns has none.
+  const available = boardCheeses(board).filter((c) => !(turns && c === 'swiss'));
+  const [chosen, setCheeses] = useState(boardCheeses(board));
+  const cheeses = chosen.filter((c) => available.includes(c));
   const { randomCount, fixed } = board.cheeseSettings;
   // The Cheese Platter can't be switched off, so it always counts.
   const fixedOn = fixed.filter((f) => f.cheese === 'platter' || cheeses.includes(f.cheese)).length;
@@ -59,7 +63,8 @@ export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzze
       setError('Each player needs a different name.');
       return;
     }
-    onStart(named, { timerSeconds, cheeses });
+    if (turns && phoneBuzzers) onPhoneBuzzers(false); // nobody buzzes when taking turns
+    onStart(named, { timerSeconds, cheeses, playStyle });
   };
 
   return (
@@ -122,6 +127,32 @@ export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzze
             </li>
           ))}
         </ol>
+        <h2>Play style</h2>
+        <div className="timer-choices" role="radiogroup" aria-label="Play style">
+          {(
+            [
+              ['buzz', 'Buzz in'],
+              ['turns', 'Take turns'],
+            ] as const
+          ).map(([style, label]) => (
+            <button
+              key={style}
+              type="button"
+              role="radio"
+              aria-checked={playStyle === style}
+              className={`btn btn-small${playStyle === style ? ' btn-on' : ''}`}
+              onClick={() => setPlayStyle(style)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="hint">
+          {turns
+            ? 'The team that picks a question answers it first. If they get it wrong, the next team has a go, and so on. Wrong answers cost nothing. The next pick goes to the next team in order, whoever answered.'
+            : 'Everyone can buzz in. A wrong answer loses the question’s value, and whoever answers right picks next.'}
+        </p>
+
         <h2>Cheeses</h2>
         {available.length === 0 ? (
           <p className="hint">This board has no cheeses. Add some in the board editor.</p>
@@ -159,7 +190,11 @@ export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzze
         )}
 
         <h2>Question timer</h2>
-        <p className="hint">Counts down while a question is shown. It pauses while a player answers.</p>
+        <p className="hint">
+          {turns
+            ? 'Counts down while a team answers. The next team gets the full time again.'
+            : 'Counts down while a question is shown. It pauses while a player answers.'}
+        </p>
         <div className="timer-choices" role="radiogroup" aria-label="Question timer">
           {[null, ...TIMER_CHOICES].map((secs) => (
             <button
@@ -175,15 +210,19 @@ export function SetupScreen({ board, initialPlayers, initialSettings, phoneBuzze
           ))}
         </div>
 
-        <h2>Phone buzzers</h2>
-        <label className="setup-toggle">
-          <input type="checkbox" checked={phoneBuzzers} onChange={(e) => onPhoneBuzzers(e.target.checked)} /> Players buzz from
-          their phones
-        </label>
-        <p className="hint">
-          The board shows a code to scan. A buzz hides the question and pauses the timer, just like the buzz key; you still pick
-          who answers. Phones connect straight to this browser, so some school or office Wi-Fi may block them.
-        </p>
+        {!turns && (
+          <>
+            <h2>Phone buzzers</h2>
+            <label className="setup-toggle">
+              <input type="checkbox" checked={phoneBuzzers} onChange={(e) => onPhoneBuzzers(e.target.checked)} /> Players buzz
+              from their phones
+            </label>
+            <p className="hint">
+              The board shows a code to scan. A buzz hides the question and pauses the timer, just like the buzz key; you still
+              pick who answers. Phones connect straight to this browser, so some school or office Wi-Fi may block them.
+            </p>
+          </>
+        )}
         <div className="row">
           <button
             type="button"

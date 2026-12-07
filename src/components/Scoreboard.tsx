@@ -62,7 +62,7 @@ export function Scoreboard({ state, dispatch }: Props) {
         let action: ((at: number) => GameAction) | null = null;
         if (active?.stage === 'handoff' && p.id !== active.pickerId) {
           action = (at) => ({ type: 'handOff', playerId: p.id, at });
-        } else if (active?.stage === 'clue' && !active.soloPlayerId && !wrong && !right) {
+        } else if (active?.stage === 'clue' && !active.soloPlayerId && !active.turns && !wrong && !right) {
           action = (at) => ({ type: 'selectPlayer', playerId: selected ? null : p.id, at });
         }
 

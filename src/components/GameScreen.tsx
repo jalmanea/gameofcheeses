@@ -144,7 +144,7 @@ export function GameScreen({ state, canUndo, dispatch, onExit, onRematch, audien
         )}
         {state.active?.stage === 'clue' && (
           <>
-            {!state.active.soloPlayerId && (
+            {!state.active.soloPlayerId && !state.active.turns && (
               <>
                 <kbd>Space</kbd> buzz · <kbd>1</kbd>–<kbd>{state.players.length}</kbd> who buzzed ·{' '}
               </>

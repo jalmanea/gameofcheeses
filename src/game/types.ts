@@ -135,12 +135,27 @@ export interface ActiveTile {
   /** Cheese Wheel: the segment it landed on, once spun. */
   wheelSegment: number | null;
   platter: PlatterRound | null;
+  /**
+   * Taking turns (play style 'turns'): there's no buzzing, the answering player is chosen by
+   * turn order, and closing the tile passes the pick on. Missing in older saves.
+   */
+  turns?: boolean;
 }
 
 export type Phase = 'board' | 'clue' | 'results';
 
+/**
+ * How a clue is answered:
+ * - buzz: everyone may buzz in; a wrong answer loses the clue's value; whoever answers right picks next
+ * - turns: the picker answers first, then the others in seat order, with no penalty for a wrong
+ *   answer; the pick then passes to the next player in seat order, whoever answered
+ */
+export type PlayStyle = 'buzz' | 'turns';
+
 /** Chosen by the host before the game starts. */
 export interface GameSettings {
+  /** Missing in games saved before play styles existed, which were all 'buzz'. */
+  playStyle?: PlayStyle;
   /** Seconds on the clue timer, or null for no timer. */
   timerSeconds: number | null;
   /** Cheeses switched on for this game (from the board's cheeses). */
